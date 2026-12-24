@@ -1,0 +1,22 @@
+{
+  "id": "proxy",
+  "name": "Web Domains",
+  "version": "1.0.0",
+  "author": "Zrzur",
+  "license": "PolyForm-Perimeter-1.0.0",
+  "icon": "art/icon.png",
+  "description": "A map, shop or website of a server gets its own https address. People point their domain to the node, the certificate comes by itself.",
+  "provider": "WebDomains\\WebDomainsProvider",
+  "autoload": { "WebDomains\\": "php/" },
+  "requires": { "panel": "^2.0", "php": "^8.3", "sdk": "^2.0", "extensions": { "node": "^1.0" } },
+  "ui": {
+    "entry": "dist/client.js",
+    "mode": "native",
+    "prefix": "webdom",
+    "screens": [
+      { "id": "main", "area": "server", "path": "web-domains", "permission": ["ext.proxy.view"], "when": { "runtime": true }, "nav": { "label": "Web Domains", "icon": "waypoints", "order": 46 } },
+      { "id": "admin", "area": "admin", "path": "web-domains", "nav": { "label": "Web Domains", "icon": "waypoints", "order": 61 } }
+    ]
+  },
+  "keywords": ["domains", "https", "certificate", "reverse proxy", "map"]
+}

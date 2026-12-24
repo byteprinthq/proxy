@@ -1,0 +1,267 @@
+/* Classes start with webdom: so they never touch the panel's. The colours are the panel's, so every theme fits. */
+@import 'tailwindcss/theme.css' layer(theme) prefix(webdom);
+@import 'tailwindcss/utilities.css' layer(utilities) prefix(webdom);
+@import '@pterodactyl/sdk/theme.css';
+@source './**/*.{ts,tsx}';
+
+/* Quiet text that can still be read: 4.5 to 1 on the panel's own colours. */
+:is(.webdom-page, .webdom-dialog) {
+    --webdom-quiet: color-mix(in oklab, var(--muted-foreground) 22%, var(--foreground));
+}
+:is(.webdom-page, .webdom-dialog) :is(.webdom\:text-muted-foreground, [data-part='description']) {
+    color: var(--webdom-quiet);
+}
+
+/* The example in an empty field can be read as well: 4.5 to 1. */
+:is(.webdom-page, .webdom-dialog) :is(input, textarea)::placeholder {
+    color: var(--webdom-quiet);
+    opacity: 1;
+}
+
+/* Other extensions have a button that floats at the end of the page. */
+.webdom-page {
+    padding-block-end: 5rem;
+    outline: none;
+}
+
+/* A name stands on the side of the page's language, also when it takes several lines. */
+[dir='rtl'] :is(.webdom-copy, .webdom-address) bdi {
+    text-align: right;
+}
+
+/* The close sign stands by itself, without a tile. */
+:is([role='dialog'], [role='alertdialog']):has(.webdom-dialog) [data-part='close'] button {
+    min-width: 40px;
+    min-height: 40px;
+    border-color: transparent !important;
+    background: none !important;
+    box-shadow: none !important;
+    color: var(--webdom-quiet, var(--muted-foreground));
+    transition: color 140ms;
+}
+:is([role='dialog'], [role='alertdialog']):has(.webdom-dialog) [data-part='close'] button:hover {
+    color: var(--foreground);
+}
+/* The panel lays its dialogs and fields out from left to right. Around Arabic words they run the other way. */
+:is([role='dialog'], [role='alertdialog']):has(.webdom-dialog[dir='rtl']) {
+    direction: rtl;
+    text-align: right;
+}
+:is([role='dialog'], [role='alertdialog']):has(.webdom-dialog[dir='rtl']) [data-part='close'] {
+    right: auto;
+    left: 0;
+}
+:is(.webdom-page [dir='rtl'], .webdom-dialog[dir='rtl']) [data-ui='select'][data-part='trigger'] {
+    right: auto;
+    left: 0;
+}
+:is(.webdom-page [dir='rtl'], .webdom-dialog[dir='rtl']) [data-ui='select'][data-part='input'] {
+    padding-inline: 0.75rem 2.5rem;
+}
+.webdom-page :is(button, a, label, h2, h3, legend, [data-part], [role='heading']),
+:is([role='dialog'], [role='alertdialog']):has(.webdom-dialog) :is(button, label, h2, [data-part]) {
+    text-transform: none !important;
+    letter-spacing: normal !important;
+}
+.webdom-page button:not([role]),
+[role='dialog']:has(.webdom-dialog) button:not([role]),
+[role='alertdialog']:has(.webdom-dialog) button:not([role]) {
+    min-height: 40px;
+}
+.webdom-list {
+    display: grid;
+    transition: opacity 140ms ease-out;
+}
+.webdom-list[data-old] {
+    opacity: 0.6;
+}
+.webdom-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 16px;
+    padding-block: 14px;
+    border-top: 1px solid var(--border);
+    animation: webdom-in 180ms ease-out;
+}
+.webdom-item:first-child {
+    padding-top: 0;
+    border-top: 0;
+}
+.webdom-item:last-child {
+    padding-bottom: 0;
+}
+/* The address itself, to press and copy. */
+.webdom-address {
+    display: inline-flex;
+    align-items: center;
+    justify-self: start;
+    gap: 10px;
+    min-width: 0;
+    min-height: 40px;
+    border-radius: 8px;
+    color: var(--foreground);
+    font-size: 1.0625rem;
+    font-weight: 600;
+    text-align: start;
+    cursor: pointer;
+    transition: transform 140ms ease-out;
+}
+.webdom-address:active {
+    transform: scale(0.985);
+}
+.webdom-copy-sign {
+    flex-shrink: 0;
+    color: var(--webdom-quiet, var(--muted-foreground));
+    animation: webdom-pop 160ms ease-out;
+}
+.webdom-address:hover .webdom-copy-sign {
+    color: var(--foreground);
+}
+.webdom-address:focus-visible,
+.webdom-link:focus-visible,
+.webdom-quiet-link:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+}
+.webdom-dot {
+    position: relative;
+    top: -1px;
+}
+.webdom-pulse {
+    animation: webdom-pulse 1.4s ease-in-out infinite;
+}
+.webdom-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    border-radius: 6px;
+    color: var(--accent);
+    font-weight: 500;
+}
+.webdom-link:hover,
+.webdom-quiet-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+.webdom-quiet-link {
+    border-radius: 4px;
+    color: var(--foreground);
+}
+/* The records to set: a table that becomes a list on a phone. */
+.webdom-records {
+    display: grid;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+}
+.webdom-record {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr) minmax(0, 1fr);
+    gap: 4px 16px;
+    align-items: center;
+    padding: 8px 14px;
+    border-top: 1px solid var(--border);
+}
+.webdom-record:first-child {
+    border-top: 0;
+}
+.webdom-record-label {
+    display: none;
+    color: var(--webdom-quiet, var(--muted-foreground));
+    font-size: 0.8125rem;
+}
+@media (max-width: 640px) {
+    .webdom-record {
+        grid-template-columns: 72px minmax(0, 1fr);
+    }
+    .webdom-record-label {
+        display: block;
+    }
+    .webdom-record-head {
+        display: none;
+    }
+    .webdom-record-head + .webdom-record {
+        border-top: 0;
+    }
+}
+.webdom-record-head {
+    color: var(--webdom-quiet, var(--muted-foreground));
+    font-size: 0.8125rem;
+}
+/* One value to paste elsewhere. */
+.webdom-copy {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    min-height: 40px;
+    border-radius: 8px;
+    color: var(--foreground);
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+    text-align: start;
+    cursor: pointer;
+    transition: transform 140ms ease-out;
+}
+.webdom-copy:active {
+    transform: scale(0.985);
+}
+.webdom-copy:hover .webdom-copy-sign {
+    color: var(--foreground);
+}
+.webdom-copy:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+}
+.webdom-in {
+    animation: webdom-in 180ms ease-out;
+}
+/* Follows the window only while there is something to save. */
+.webdom-save[data-changed] {
+    position: sticky;
+    z-index: 5;
+    bottom: 12px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    animation: webdom-in 180ms ease-out;
+}
+.webdom-save {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    border-radius: 12px;
+}
+@keyframes webdom-in {
+    from {
+        opacity: 0;
+        transform: translateY(5px);
+    }
+}
+@keyframes webdom-pop {
+    from {
+        opacity: 0.2;
+        transform: scale(0.8);
+    }
+}
+@keyframes webdom-pulse {
+    50% {
+        opacity: 0.35;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .webdom-item,
+    .webdom-in,
+    .webdom-save[data-changed],
+    .webdom-pulse,
+    .webdom-copy-sign {
+        animation: none;
+    }
+    .webdom-list,
+    .webdom-copy,
+    .webdom-address {
+        transition: none;
+    }
+}
