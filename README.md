@@ -2,6 +2,8 @@
 
 A map, a shop or a website on a game server gets its own address with https, such as `map.example.com`, instead of a number with a port.
 
+Made by [Zrzur](https://zrzur.com), part of [Byteprint](https://github.com/byteprinthq): extensions and a new look for Pterodactyl v2.
+
 ![The page Web Domains of a server with one domain that works and one that still needs its record](art/page.webp)
 
 ## What you get
@@ -170,9 +172,14 @@ says which endings, such as `co.uk`, nobody owns. The numbers of Let's Encrypt a
 
 Everything else: the licence below. By Zrzur.
 
+## Made by Zrzur
+
+This is part of [Byteprint](https://github.com/byteprinthq), a volunteer project by [Zrzur](https://zrzur.com), the open-source group chat for friends and communities.
+Questions and wishes: the issues here, or the [Zrzur server](https://zrzur.cc/zrzur).
+
 ## Licence
 
-[PolyForm Perimeter 1.0.0](LICENSE). Copyright (c) 2026 Zrzur. In plain words (the licence itself is what counts):
+[PolyForm Perimeter 1.0.0](LICENSE). Copyright (c) 2026 [Zrzur](https://zrzur.com). In plain words (the licence itself is what counts):
 
 - You may use it for free, also on a panel you earn money with.
 - You may read the code, change it for yourself, and send changes back.
