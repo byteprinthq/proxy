@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.2
+
+- Every page of the panel starts faster: the addresses of Web Domains are only read when somebody asks for them
+
 ## 1.0.1
 
 - Before a domain is added, the ports for web domains are looked at: when another program of the machine holds them, a plain sentence says which port is held, what to do, and the command that shows which program it is (needs the program on the node 1.3.2)

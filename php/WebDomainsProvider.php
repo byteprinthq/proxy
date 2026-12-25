@@ -30,7 +30,10 @@ final class WebDomainsProvider extends ExtensionProvider
             $loader->addPath($this->extensionPath('resources', 'activity'));
         }
         $this->registerPermissions((string) trans('ext-proxy::rights.about'), ['view' => (string) trans('ext-proxy::rights.view'), 'update' => (string) trans('ext-proxy::rights.update')]);
-        $this->registerApiRoutes();
+        // Only for our own addresses: routes nobody asks for make every page of the panel slower.
+        if (OwnRoutes::needed($this->id())) {
+            $this->registerApiRoutes();
+        }
         $this->registerCommands([RepairCommand::class]);
         $this->registerSchedule(fn (Schedule $schedule) => $schedule->command('proxy:repair')->everyMinute()->when(fn () => Keeper::waits())->withoutOverlapping(4)->runInBackground());
 
