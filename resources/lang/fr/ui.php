@@ -148,6 +148,7 @@ return [
         'node_full' => 'Ce nœud a demandé trop de nouveaux certificats en ce moment. La suite se fera toute seule.',
     ],
     'why' => [
+        'ports_held' => 'Un autre programme de cette machine occupe le port :ports. Les domaines web en ont besoin. Le propriétaire de la machine arrête ce programme ou lui donne un autre port, puis le domaine peut être ajouté. Pour voir de quel programme il s’agit, lancez ceci sur la machine : :command',
         'empty' => 'Saisissez un domaine.',
         'wildcard' => 'L’étoile pour tous les noms n’est pas possible. Ajoutez chaque nom séparément.',
         'only_name' => 'Seulement le domaine, sans chemin ni port.',

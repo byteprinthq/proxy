@@ -10,11 +10,11 @@ case $1 in
     docker network create --subnet 10.233.7.0/24 --label com.docker.compose.network=default --label com.docker.compose.project=$BENCH ${BENCH}_default >/dev/null
     bash ../../live/up.sh
     cp ../node/.dev/node-*.byp "$BYP_HOME-node.byp"
-    "$(cygpath -w "$(ls -t "$PWD"/../../try/byp1[0-9].exe | head -1)")" install "$BYP_HOME-node.byp" --yes | tail -2
+    "$(cygpath -w "$(ls -t "$PWD"/../../try/byp[0-9]*.exe | head -1)")" install "$BYP_HOME-node.byp" --yes | tail -2
     docker cp ../../tmp-node/code.php "$panel:/tmp/code.php"; code=$(docker exec "$panel" php /tmp/code.php)
     program="$node/bin/byteprint-node-x86_64:/usr/local/lib/byteprint-node/byteprint-node:ro"
-    docker run --rm --network "container:$panel" -v "$program" -v $base/etc:/etc/pterodactyl:ro -v $base/data:$base/data -v $BENCH-state:/var/lib/byteprint-node -v $BENCH-config:/etc/byteprint-node byteprint-node-live:1 pair --panel http://localhost --code "$code"
-    docker run --rm -v $BENCH-config:/c alpine:3 sh -c "sed -i '/^certificates/d; /^http_port/d; /^https_port/d; s|^\[proxy\]|[proxy]\ncertificates = \"internal\"\nhttp_port = 8480\nhttps_port = 8443|' /c/config.toml; grep -v -i key /c/config.toml"
+    printf '%s\n' "$code" | docker run -i --rm --network "container:$panel" -v "$program" -v $base/etc:/etc/pterodactyl:ro -v $base/data:$base/data -v $BENCH-state:/var/lib/byteprint-node -v $BENCH-config:/etc/byteprint-node byteprint-node-live:1 pair --panel http://localhost --plain-http
+    docker run --rm -v $BENCH-config:/c alpine:3 sh -c "sed -i -e '/^certificates/d; /^http_port/d; /^https_port/d; s|^\[proxy\]|[proxy]\ncertificates = \"internal\"\nhttp_port = 8480\nhttps_port = 8443|' -e 's/^server_ports = \[\(.*\)\]/server_ports = [\1, \"59421-59425\"]/' /c/config.toml; grep -v -i key /c/config.toml"
     docker run --rm -v $BENCH-caddy:/s alpine:3 chown 988:988 /s
     docker run -d --name $BENCH-caddy1 --network "container:$panel" --user 988:988 --cap-drop ALL --security-opt no-new-privileges --memory 256m -v $BENCH-caddy:/run/byteprint-proxy --tmpfs /data:uid=988,exec --tmpfs /config:uid=988 caddy:2-alpine sh -c \
       'cp /usr/bin/caddy /data/program && echo "{\"admin\":{\"listen\":\"unix//run/byteprint-proxy/admin.sock|0660\"}}" > /config/c.json && exec /data/program run --config /config/c.json' >/dev/null

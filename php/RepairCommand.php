@@ -16,6 +16,7 @@ final class RepairCommand extends Command
     public function handle(Keeper $keeper): int
     {
         $all = (bool) $this->option('all');
+        Dns::askCloudflare();
         $count = $keeper->run($all, $all ? null : 50);
         // Only after it: a run that was cut short is started again in the next minute.
         Cache::put(Keeper::LOOKED, true, 290);

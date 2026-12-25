@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1
+
+- Before a domain is added, the ports for web domains are looked at: when another program of the machine holds them, a plain sentence says which port is held, what to do, and the command that shows which program it is (needs the program on the node 1.3.2)
+- Changes to a domain are no longer lost by the Escape key or a press beside the window.
+- The list of Cloudflare's addresses comes from Cloudflare itself, once a day; without an answer the last good one stays.
+
 ## 1.0.0
 
 - Domains with certificates in front of the ports of a server, switched on when DNS shows whose they are: by a change of the record, or by a TXT record where that is not enough

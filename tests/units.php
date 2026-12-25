@@ -18,6 +18,11 @@ namespace Pterodactyl\Services\Extensions {
 namespace Illuminate\Support\Facades {
     class Cache
     {
+        public static function get(string $key): mixed
+        {
+            return null;
+        }
+
         public static function remember(string $key, int $seconds, callable $make): mixed
         {
             return $make();

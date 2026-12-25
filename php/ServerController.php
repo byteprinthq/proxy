@@ -33,7 +33,7 @@ final readonly class ServerController
 
         return new JsonResponse([
             'domains' => $domains->map(fn (Domain $domain): array => $this->show($domain, $seesPorts)),
-            'why' => $why === null ? null : (new Trouble($why))->getMessage(),
+            'why' => $why === null ? (($held = Nodes::held($offers)) === null ? null : (string) $held) : (new Trouble($why))->getMessage(),
             // Whether new ones may be made: by the owner's rules, and how many.
             'open' => $rules->covers($server),
             'limit' => $limit ?: null,
@@ -63,6 +63,9 @@ final readonly class ServerController
         if ($why = Program::of($server)->whyNot('proxy')) {
             throw new Trouble($why);
         }
+        // Looked at afresh: the owner of the machine may just have made the ports free, or have started something on them.
+        cache()->forget("proxy:offers:$server->node_id");
+        ($held = Nodes::held(Nodes::offers($server))) === null || throw $held;
         $name = Name::read($asked['name']);
         $proof = $rules->look($name, $server, (bool) $request->user()->root_admin);
         if ($proof !== null && Host::query()->where('host', $name)->whereHas('domain', fn ($domain) => $domain->where('server_id', '!=', $server->id))->exists()) {

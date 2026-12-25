@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace WebDomains;
 
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 
 /**
  * Asks two sides: the name servers of the domain, which know a change at once, and an ordinary resolver, which may still remember the old answer.
@@ -14,7 +15,7 @@ final readonly class Dns
 {
     private const array TYPES = ['A' => 1, 'NS' => 2, 'CNAME' => 5, 'TXT' => 16, 'AAAA' => 28, 'CAA' => 257];
 
-    /** https://www.cloudflare.com/ips/ */
+    /** https://www.cloudflare.com/ips/, as long as Cloudflare itself was not asked or did not answer. */
     private const array CLOUDFLARE = [
         '173.245.48.0/20', '103.21.244.0/22', '103.22.200.0/22', '103.31.4.0/22', '141.101.64.0/18', '108.162.192.0/18', '190.93.240.0/20', '188.114.96.0/20', '197.234.240.0/22', '198.41.128.0/17', '162.158.0.0/15', '104.16.0.0/13',
         '104.24.0.0/14', '172.64.0.0/13', '131.0.72.0/22', '2400:cb00::/32', '2606:4700::/32', '2803:f800::/32', '2405:b500::/32', '2405:8100::/32', '2a06:98c0::/29', '2c0f:f248::/32',
@@ -67,7 +68,7 @@ final readonly class Dns
         return match (true) {
             $found === [] => 'missing',
             $wrong === [] => 'right',
-            array_any($wrong, self::isCloudflare(...)) => 'cdn',
+            array_any($wrong, fn (string $one): bool => self::isCloudflare($one)) => 'cdn',
             count($wrong) < count($found) => 'extra',
             default => 'wrong',
         };
@@ -340,10 +341,36 @@ final readonly class Dns
         return $raw === false ? $address : (string) inet_ntop($raw);
     }
 
-    public static function isCloudflare(string $address): bool
+    /** Once a day Cloudflare's own list. Without a whole answer the last good one stays, and before the first one ours. */
+    public static function askCloudflare(): void
+    {
+        if (! Cache::add('proxy:cloudflare:asked', true, 86400)) {
+            return;
+        }
+        rescue(function (): void {
+            $said = (array) Http::timeout(8)->connectTimeout(4)->get('https://api.cloudflare.com/client/v4/ips')->throw()->json('result');
+            $all = [...(array) ($said['ipv4_cidrs'] ?? []), ...(array) ($said['ipv6_cidrs'] ?? [])];
+            if (count($all) >= 10 && count($all) < 500 && array_all($all, self::isRange(...))) {
+                Cache::forever('proxy:cloudflare', $all);
+            }
+        }, null, false);
+    }
+
+    /** "104.16.0.0/13". Never one so wide that half the world would count as Cloudflare. */
+    public static function isRange(mixed $range): bool
+    {
+        if (! is_string($range) || preg_match('#^([0-9a-f.:]+)/(\d{1,3})$#D', $range, $found) !== 1 || ($raw = @inet_pton($found[1])) === false) {
+            return false;
+        }
+
+        return $found[2] >= (strlen($raw) === 4 ? 8 : 20) && $found[2] <= strlen($raw) * 8;
+    }
+
+    /** @param list<string>|null $ranges */
+    public static function isCloudflare(string $address, ?array $ranges = null): bool
     {
         $raw = @inet_pton($address);
-        foreach (self::CLOUDFLARE as $range) {
+        foreach ($ranges ?? Cache::get('proxy:cloudflare') ?? self::CLOUDFLARE as $range) {
             [$start, $bits] = explode('/', $range);
             $start = (string) inet_pton($start);
             if ($raw === false || strlen($raw) !== strlen($start)) {

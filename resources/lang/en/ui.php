@@ -148,6 +148,7 @@ return [
         'node_full' => 'This node has asked for too many new certificates at the moment. It goes on by itself.',
     ],
     'why' => [
+        'ports_held' => 'Another program on this machine is using port :ports. Web domains need it. The owner of the machine stops that program or gives it another port, then the domain can be added. To see which program it is, run this on the machine: :command',
         'empty' => 'Type a domain.',
         'wildcard' => 'A star for all names is not possible. Add each name by itself.',
         'only_name' => 'Only the domain, without a path or port.',

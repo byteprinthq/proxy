@@ -50,10 +50,11 @@ export default function Edit({ uuid, domain, data, onClose }: { uuid: string; do
             setBusy(false);
         }
     };
+    const changed = allocation !== domain.allocation || www !== domain.www || asks !== domain.password || user !== (domain.user ?? '') || password !== '' || headers !== write(domain.headers);
     const lacks = asks && (!user.trim() || (!domain.password && password.length < 8) || (password !== '' && password.length < 8));
 
     return (
-        <Dialog open onClose={onClose} title={domain.shown} preventExternalClose={busy}>
+        <Dialog open onClose={onClose} title={domain.shown} preventExternalClose={busy || changed}>
             <div dir={dir} className='webdom-dialog webdom:grid webdom:gap-5'>
                 <Field id='webdom-e-port' label={t('port')} help={t('port_help')}>
                     <PortSelect id='webdom-e-port' value={allocation} allocations={data.allocations} onChange={setAllocation} />

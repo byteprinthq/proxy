@@ -148,6 +148,7 @@ return [
         'node_full' => 'Diese Node hat gerade zu viele neue Zertifikate angefragt. Es geht von selbst weiter.',
     ],
     'why' => [
+        'ports_held' => 'Ein anderes Programm auf dieser Maschine belegt Port :ports. Webdomains brauchen ihn. Wem die Maschine gehört, beendet das Programm oder gibt ihm einen anderen Port, dann lässt sich die Domain hinzufügen. Welches Programm es ist, zeigt dieser Befehl auf der Maschine: :command',
         'empty' => 'Gib eine Domain ein.',
         'wildcard' => 'Ein Stern für alle Namen geht nicht. Füge jeden Namen einzeln hinzu.',
         'only_name' => 'Nur die Domain, ohne Pfad und Port.',

@@ -37,10 +37,11 @@ final readonly class AdminController
 
         return new JsonResponse(['nodes' => Node::query()->orderBy('name')->get()->map(function (Node $node) use ($rules, $counts): array {
             $why = Program::on($node)->lookAgain()->whyNot('proxy');
+            cache()->forget("proxy:offers:$node->id");
             $offers = $why === null ? Nodes::offers($node) : null;
 
             return [
-                'id' => $node->id, 'name' => $node->name, 'on' => $rules->coversNode($node->id), 'why' => $why === null ? null : (new Trouble($why))->getMessage(), 'missing' => $why === 'missing',
+                'id' => $node->id, 'name' => $node->name, 'on' => $rules->coversNode($node->id), 'why' => $why === null ? (($held = Nodes::held($offers)) === null ? null : (string) $held) : (new Trouble($why))->getMessage(), 'missing' => $why === 'missing',
                 'addresses' => $rules->addresses($node), 'internal' => ($offers['certificates'] ?? '') === 'internal', 'names' => (int) ($counts[$node->id] ?? 0),
             ];
         })]);

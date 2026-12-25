@@ -21,7 +21,7 @@ final class Nodes
         $host->update(['node_id' => null, 'server_uuid' => null, 'ready' => false, 'until' => null]);
     }
 
-    /** @return array{certificates: string, https_port: int, options: list<string>} what this version of the program offers */
+    /** @return array{certificates: string, https_port: int, options: list<string>, taken: list<array{port: int}>} what this version of the program offers */
     public static function offers(Server|Node $where): array
     {
         try {
@@ -32,7 +32,27 @@ final class Nodes
             $about = [];
         }
 
-        return ['certificates' => (string) ($about['certificates'] ?? 'public'), 'https_port' => (int) ($about['https_port'] ?? 443), 'options' => array_values($about['options'] ?? [])];
+        return ['certificates' => (string) ($about['certificates'] ?? 'public'), 'https_port' => (int) ($about['https_port'] ?? 443), 'options' => array_values($about['options'] ?? []), 'taken' => array_values($about['taken'] ?? [])];
+    }
+
+    /**
+     * The ports for web domains that another program of the machine holds, as the program on the node found them while no name
+     * was on it. Null: none, or an older program that does not look.
+     *
+     * @param  array{taken?: list<array{port: int}>}  $offers
+     */
+    public static function held(array $offers): ?Refused
+    {
+        $taken = $offers['taken'] ?? [];
+        if ($taken === []) {
+            return null;
+        }
+        // It came over the network, from a machine that may be somebody else's. Which program holds it, the node cannot know: the
+        // command shows that to the owner.
+        $ports = array_map(fn (array $one): int => (int) $one['port'], $taken);
+        $command = "sudo ss -ltnp '".implode(' or ', array_map(fn (int $port): string => "sport = :$port", $ports))."'";
+
+        return new Refused('ports_held', ['ports' => implode(', ', $ports), 'command' => $command], 409);
     }
 
     /**

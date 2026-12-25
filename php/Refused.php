@@ -16,6 +16,12 @@ final class Refused extends RuntimeException
         parent::__construct($reason);
     }
 
+    /** The sentence alone, where a page shows why nothing can be done. */
+    public function __toString(): string
+    {
+        return (string) trans("ext-proxy::ui.why.$this->reason", $this->names);
+    }
+
     public function render(): JsonResponse
     {
         return new JsonResponse(['reason' => $this->reason, 'names' => (object) $this->names, 'errors' => [['code' => 'Refused', 'status' => (string) $this->status, 'detail' => (string) trans("ext-proxy::ui.why.$this->reason", $this->names)]]], $this->status);

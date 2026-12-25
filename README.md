@@ -64,7 +64,7 @@ Which eggs and nodes, how many domains for each server and how many new certific
     byp install https://github.com/byteprinthq/proxy
 
 You need Pterodactyl v2, [byp](https://github.com/byteprinthq/byteprint), and the extension **Node** with its program on the machine of each node, set up for domains with Caddy
-(its documentation says how). Ports 80 and 443 of the machine have to be free and reachable from the internet. The queue worker and the scheduler of the panel have to run, as the panel
+(its documentation says how). Ports 80 and 443 of the machine have to be free and reachable from the internet. While another program holds one of them, the page says so and gives the command that shows which one (`sudo ss -ltnp 'sport = :443'`). The queue worker and the scheduler of the panel have to run, as the panel
 itself needs them.
 
 Let's Encrypt can write to you when something is wrong with your certificates. Your email address goes into the settings of the program on the machine, `config.toml`:

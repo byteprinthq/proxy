@@ -148,6 +148,7 @@ return [
         'node_full' => 'Este nodo ha pedido demasiados certificados nuevos en este momento. Continuará solo.',
     ],
     'why' => [
+        'ports_held' => 'Otro programa de esta máquina está usando el puerto :ports. Los dominios web lo necesitan. El dueño de la máquina detiene ese programa o le da otro puerto, y entonces se puede añadir el dominio. Para ver qué programa es, ejecuta esto en la máquina: :command',
         'empty' => 'Escribe un dominio.',
         'wildcard' => 'No se puede usar un asterisco para todos los nombres. Añade cada uno por separado.',
         'only_name' => 'Solo el dominio, sin ruta ni puerto.',
