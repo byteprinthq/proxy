@@ -84,7 +84,7 @@ final readonly class Dns
         if ($host === Name::base($host)) {
             return false;
         }
-        $found = $this->fromSource('byteprint-'.bin2hex(random_bytes(6)).strstr($host, '.'));
+        $found = $this->fromSource('bloxent-'.bin2hex(random_bytes(6)).strstr($host, '.'));
 
         return $found === null || array_intersect($found, $wanted) !== [];
     }
@@ -103,6 +103,24 @@ final readonly class Dns
             in_array($text, array_map(trim(...), $found), true) => 'right',
             default => 'missing',
         };
+    }
+
+    /**
+     * One of the records is enough. A name server that did not answer about one of them has not said that there is none.
+     *
+     * @param  list<array{string, string}>  $records  name and text
+     * @return 'right'|'missing'|'unknown'
+     */
+    public function proof(array $records): string
+    {
+        $said = [];
+        foreach ($records as [$host, $text]) {
+            if (($said[] = $this->text($host, $text)) === 'right') {
+                return 'right';
+            }
+        }
+
+        return in_array('unknown', $said, true) ? 'unknown' : 'missing';
     }
 
     /**

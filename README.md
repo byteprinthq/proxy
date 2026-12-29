@@ -2,7 +2,7 @@
 
 A map, a shop or a website on a game server gets its own address with https, such as `map.example.com`, instead of a number with a port.
 
-Made by [Zrzur](https://zrzur.com), part of [Byteprint](https://github.com/byteprinthq): extensions and a new look for Pterodactyl v2.
+Made by [Zrzur](https://zrzur.com), part of [Bloxent](https://github.com/bloxent): extensions and a new look for Pterodactyl v2.
 
 ![The page Web Domains of a server with one domain that works and one that still needs its record](art/page.webp)
 
@@ -64,15 +64,15 @@ Which eggs and nodes, how many domains for each server and how many new certific
 You need Pterodactyl v2 and the extension **Node** with its program on the machine of each node, set up for domains with Caddy
 (its documentation says how).
 
-**In the panel.** Download the `.pteroext` file of the [newest release](https://github.com/byteprinthq/proxy/releases/latest). In the admin area open **Extensions**, press **Install**,
+**In the panel.** Download the `.pteroext` file of the [newest release](https://github.com/bloxent/proxy/releases/latest). In the admin area open **Extensions**, press **Install**,
 choose the file and tick **Enable after install**. For an update do the same with the newer file; the panel asks before it replaces the old one.
 
-**With one press.** Our free page [Byteprint](https://github.com/byteprinthq/byteprint#install) in the admin area lists all our extensions, installs and updates them, and goes back when
+**With one press.** Our page [Bloxent](https://github.com/bloxent/bloxent#install) in the admin area lists all our extensions, installs and updates them, and goes back when
 you do not like a version. You bring it into the panel once.
 
-**With one line.** [byp](https://github.com/byteprinthq/byteprint) is our free tool for the machine the panel runs on. It installs, updates and takes back:
+**With one line.** [blx](https://github.com/bloxent/bloxent) is our tool for the machine the panel runs on. It installs, updates and takes back:
 
-    byp install https://github.com/byteprinthq/proxy
+    blx install https://github.com/bloxent/proxy
 
 Ports 80 and 443 of the machine have to be free and reachable from the internet. While another program holds one of them, the page says so and gives the command that shows which one (`sudo ss -ltnp 'sport = :443'`). The queue worker and the scheduler of the panel have to run, as the panel
 itself needs them.
@@ -83,7 +83,7 @@ Let's Encrypt can write to you when something is wrong with your certificates. Y
     email = "you@example.com"
 
 Seven languages: English, Arabic, German, French, Spanish, Russian, Chinese. The panel takes the word in its menu from the package, so that one stays
-English unless the extension [Languages](https://github.com/byteprinthq/languages) is installed.
+English unless the extension [Languages](https://github.com/bloxent/languages) is installed.
 
 ## Settings
 
@@ -113,6 +113,7 @@ A domain is switched on only when somebody has shown that it is his:
 - **Otherwise it needs the TXT record the page shows**, and the page says in one sentence why. This is so when the domain led here already, when somebody else here used it within the last
   30 days, when two people ask for the same one, and when nobody can tell where it leads: behind a proxy such as Cloudflare, with a record for `*`, with several nodes on one address, or
   when its name server did not answer. The TXT record counts only when the name servers of the domain itself say it.
+  It is called `_bloxent.<your domain>` with the text `bloxent=<code>`. Until 1.0.2 it was `_byteprint.<your domain>` with `byteprint=<code>`. That one counts as before: leave it as it is.
 
 You can ask for the TXT record always. A TXT record wins against a server that has none; the person who had the domain is told by mail and in the activity log of the server.
 
@@ -159,18 +160,18 @@ Every change is in the activity log. A password is stored only as a bcrypt hash 
 
 ## Remove it
 
-    byp off proxy
+    blx off proxy
 
 takes all domains off the nodes and keeps the list. Switched on again, they come back.
 
-    byp remove proxy
+    blx remove proxy
 
 takes them off the nodes and deletes the list as well. If you switched it off before you remove it, nobody of ours is there to tidy up: the five tables that begin with `proxy_` stay in the database, and an install later goes on with them. Entries in the activity log stay in every case.
 A node that does not answer at that moment keeps its names until the server is deleted. The DNS records belong to the people; they remove them themselves.
 
 ## Build it yourself
 
-    byp dev
+    blx dev
 
 `tests/own.sh up` makes a test panel with a node, `again` installs this extension on it, `down` takes everything away. `tests/up.sh <panel>` starts a name server for `.test` beside a test panel, `tests/run.sh <panel> units` and `panel` run the tests, `tests/down.sh <panel>` takes it away.
 Never do this with a panel in use.
@@ -184,7 +185,7 @@ Everything else: the licence below. By Zrzur.
 
 ## Made by Zrzur
 
-This is part of [Byteprint](https://github.com/byteprinthq), a volunteer project by [Zrzur](https://zrzur.com), the open-source group chat for friends and communities.
+This is part of [Bloxent](https://github.com/bloxent), a volunteer project by [Zrzur](https://zrzur.com), the open-source group chat for friends and communities.
 Questions and wishes: the issues here, or the [Zrzur server](https://zrzur.cc/zrzur).
 
 ## Licence
@@ -198,3 +199,5 @@ Questions and wishes: the issues here, or the [Zrzur server](https://zrzur.cc/zr
 - Parts that came from others keep their own licence. They are named in the file.
 
 The source is open to read; it is not "open source" in the sense of the Open Source Initiative, because of the third point.
+
+The line "Bloxent by Zrzur" has to stay visible. Where it is removed or hidden, the extensions of Bloxent stop until it is back. The panel, its servers and its files are not touched, and nothing is sent to us. Other changes to the code are allowed as the license says.

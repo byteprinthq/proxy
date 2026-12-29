@@ -69,7 +69,7 @@ namespace {
     }
     $is('below', [true, true, false, false], [Name::isAtOrBelow('a.b.com', 'b.com'), Name::isAtOrBelow('b.com', 'b.com'), Name::isAtOrBelow('ab.com', 'b.com'), Name::isAtOrBelow('b.com', '')]);
     $is('above', [['b.shop.co.uk', 'shop.co.uk'], [], []], [Name::above('a.b.shop.co.uk'), Name::above('shop.co.uk'), Name::above('co.uk')]);
-    $is('short', ['@', 'map', '_byteprint.map', '_byteprint'], array_map(Name::short(...), ['shop.co.uk', 'map.shop.co.uk', '_byteprint.map.shop.co.uk', '_byteprint.shop.co.uk']));
+    $is('short', ['@', 'map', '_bloxent.map', '_bloxent'], array_map(Name::short(...), ['shop.co.uk', 'map.shop.co.uk', '_bloxent.map.shop.co.uk', '_bloxent.shop.co.uk']));
     $is('shown', ['münchen.de', 'xn--pypal-4ve.com'], [Name::shown('xn--mnchen-3ya.de'), Name::shown('xn--pypal-4ve.com')]);
     $is('inside', [true, false], [Name::isInside('map.lan'), Name::isInside('map.land')]);
 
@@ -127,14 +127,17 @@ namespace {
         (new ReflectionMethod(Rules::class, '__construct'))->invoke($rules, ['resolver' => $argv[2]] + Rules::START);
         $many = array_map(fn (int $i): string => "something=$i".str_repeat('x', 40), range(1, 30));
         file_get_contents("http://$argv[2]:8053/", false, stream_context_create(['http' => ['method' => 'POST', 'header' => 'Content-Type: application/json', 'content' => json_encode([
-            'long.shop.test' => ['TXT' => [...$many, 'byteprint=abc']], 'told.shop.test' => ['TXT' => [], 'old' => ['TXT' => ['byteprint=abc']]], 'other.shop.test' => ['TXT' => ['byteprint=abc'], 'foreign' => true],
+            'long.shop.test' => ['TXT' => [...$many, 'bloxent=abc']], 'told.shop.test' => ['TXT' => [], 'old' => ['TXT' => ['bloxent=abc']]], 'other.shop.test' => ['TXT' => ['bloxent=abc'], 'foreign' => true],
+            '_byteprint.kept.test' => ['TXT' => ['byteprint=abc']], '_bloxent.new.test' => ['TXT' => ['bloxent=abc']], '_byteprint.mixed.test' => ['TXT' => ['bloxent=abc']], '_bloxent.half.test' => ['TXT' => ['bloxent=abc'], 'foreign' => true], '_byteprint.half.test' => ['TXT' => []],
             'map.shop.test' => ['A' => [$here[0]]], '*.wild.test' => ['A' => [$here[0]]],
         ])]]));
         $dns = new Dns($rules);
-        $is('long answer over TCP', 'right', $dns->text('long.shop.test', 'byteprint=abc'));
-        $is('what only a resolver says', 'missing', $dns->text('told.shop.test', 'byteprint=abc'));
-        $is('an answer to another question', 'unknown', $dns->text('other.shop.test', 'byteprint=abc'));
-        $is('no name server in charge', 'unknown', $dns->text('nobody.example', 'byteprint=abc'));
+        $is('long answer over TCP', 'right', $dns->text('long.shop.test', 'bloxent=abc'));
+        $is('what only a resolver says', 'missing', $dns->text('told.shop.test', 'bloxent=abc'));
+        $is('an answer to another question', 'unknown', $dns->text('other.shop.test', 'bloxent=abc'));
+        $is('no name server in charge', 'unknown', $dns->text('nobody.example', 'bloxent=abc'));
+        $proof = fn (string $name): string => $dns->proof([["_bloxent.$name", 'bloxent=abc'], ["_byteprint.$name", 'byteprint=abc']]);
+        $is('the record of today, the one from before, a mixture, none, one without an answer', ['right', 'right', 'missing', 'missing', 'unknown'], array_map($proof, ['new.test', 'kept.test', 'mixed.test', 'none.test', 'half.test']));
         $is('leads here for sure', ['right', true], (fn (array $look): array => [$look['verdict'], $look['sure']])($dns->look('map.shop.test', $here)));
         $is('wild', [true, false], [$dns->isWild('a.wild.test', $here), $dns->isWild('map.shop.test', $here)]);
     }

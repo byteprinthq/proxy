@@ -234,7 +234,7 @@ final class Keeper
         foreach ($domain->names() as $name) {
             $hosts[$name] = $dns->look($name, $wanted);
         }
-        $domain->look = ['wanted' => $wanted, 'hosts' => $hosts, 'text' => in_array($domain->proof, ['own', 'subdomain'], true) ? 'unknown' : $dns->text($domain->record(), $domain->text())];
+        $domain->look = ['wanted' => $wanted, 'hosts' => $hosts, 'text' => in_array($domain->proof, ['own', 'subdomain'], true) ? 'unknown' : $dns->proof($domain->records())];
         $domain->looked_at = now();
     }
 

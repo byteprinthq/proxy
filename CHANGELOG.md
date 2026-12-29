@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.3
+
+- Byteprint is called Bloxent now, and its command `byp` is `blx`. Only the name changes: your settings and your data stay as they are
+- The line "Bloxent by Zrzur" stands on every page of this extension and has to stay: without it the extensions of Bloxent stop until it is back. The panel goes on, and nothing is deleted or sent
+- A fingerprint of its own shows that the extension is ours
+- The TXT record that proves a domain is `_bloxent.<your domain>` with `bloxent=<code>` now. The one from before, `_byteprint.<your domain>`, counts as before, so nobody has to change a record
+
 ## 1.0.2
 
 - Every page of the panel starts faster: the addresses of Web Domains are only read when somebody asks for them

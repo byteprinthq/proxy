@@ -101,12 +101,22 @@ final class Domain extends Model
     /** Below a proved domain of somebody else, the record has to be there. */
     public function record(): string
     {
-        return '_byteprint.'.($this->under ?? $this->name);
+        return '_bloxent.'.($this->under ?? $this->name);
     }
 
     public function text(): string
     {
-        return "byteprint=$this->code";
+        return "bloxent=$this->code";
+    }
+
+    /**
+     * The record as the page shows it, and as it was shown until 1.0.2. Whoever set that one has nothing to change.
+     *
+     * @return list<array{string, string}> name and text
+     */
+    public function records(): array
+    {
+        return [[$this->record(), $this->text()], ['_byteprint.'.($this->under ?? $this->name), "byteprint=$this->code"]];
     }
 
     /** Changes when something changed that the node has to know. */

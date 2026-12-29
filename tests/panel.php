@@ -315,9 +315,9 @@ try {
     $is('and waits', ['waiting', 'taken'], $state($thief));
     $is('the first one keeps it', ['on', 200], [$settle($map)->state, $visit('map.shop.test')[0]]);
     $text = Domain::query()->find($thief)->text();
-    $know(['_byteprint.map.shop.test' => ['TXT' => ['v=spf1', 'byteprint=wrong']]]);
+    $know(['_bloxent.map.shop.test' => ['TXT' => ['v=spf1', 'bloxent=wrong']]]);
     $is('a wrong text', ['waiting', 'taken'], [$settle($thief)->state, $state($thief)[1]]);
-    $know(['_byteprint.map.shop.test' => ['TXT' => ['v=spf1', $text]]]);
+    $know(['_bloxent.map.shop.test' => ['TXT' => ['v=spf1', $text]]]);
     $settle($thief);
     $is('and the person is told', true, $until(fn (): bool => str_contains((string) shell_exec('cat /app/storage/logs/*.log'), 'The domain map.shop.test went to another server')));
     $is('the right text wins', ['on', 'taken'], [$settle($thief)->state, $state($map)[1]]);
@@ -325,7 +325,7 @@ try {
     $settle($map);
     $is('the old one does not come back', ['waiting', 'taken'], $state($map));
     $is('both prove it', ['taken', 'on'], (function () use ($know, $map, $thief, $text, $settle, $state): array {
-        $know(['_byteprint.map.shop.test' => ['TXT' => [$text, Domain::query()->find($map)->text()]]]);
+        $know(['_bloxent.map.shop.test' => ['TXT' => [$text, Domain::query()->find($map)->text()]]]);
         $settle($map);
 
         return [$state($map)[1], $state($thief)[0]];
@@ -333,7 +333,28 @@ try {
     $is('it goes', 202, $do($full, 'DELETE', "$s2/$thief"));
     $settle($map);
     $is('and is free again', 'on', $settle($map)->state);
+    $know(['_bloxent.map.shop.test' => null]);
+
+    // The record as it was called until 1.0.2.
+    $is('asked for by its new name', ['_bloxent.map.shop.test', true], [Domain::query()->find($map)->record(), str_starts_with(Domain::query()->find($map)->text(), 'bloxent=')]);
+    $is('somebody wants it again', 201, $add('map.shop.test', ['allocation' => $spare[4]->id], at: $s2));
+    $thief = $json('id');
+    $code = Domain::query()->find($thief)->code;
+    $know(['_byteprint.map.shop.test' => ['TXT' => ["bloxent=$code", 'byteprint=wrong']]]);
+    $is('old name and new text are not one record', ['waiting', 'taken'], [$settle($thief)->state, $state($thief)[1]]);
+    $know(['_byteprint.map.shop.test' => ['TXT' => ["byteprint=$code"]]]);
+    $settle($thief);
+    $is('the record from before still proves it', ['on', 'txt', 'right'], [$settle($thief)->state, Domain::query()->find($thief)->proof, Domain::query()->find($thief)->look['text']]);
+    $settle($map);
+    $is('and keeps it', ['on', 'taken'], [$settle($thief)->state, $state($map)[1]]);
+    $is('it goes too', 202, $do($full, 'DELETE', "$s2/$thief"));
     $know(['_byteprint.map.shop.test' => null]);
+    $settle($map);
+    // Somebody else had it for a while: that the domain leads here is not enough any more.
+    $is('it has to be proven again', ['waiting', 'before'], [$settle($map)->state, Domain::query()->find($map)->needs]);
+    $know(['_bloxent.map.shop.test' => ['TXT' => [Domain::query()->find($map)->text()]]]);
+    $is('and is free once more', 'on', $settle($map)->state);
+    $know(['_bloxent.map.shop.test' => null]);
 
     // www.
     $shop = $new('shop.test', ['www' => true]);
@@ -352,7 +373,7 @@ try {
     $is('behind a proxy', 201, $add('cdn.test'));
     $cdn = $json('id');
     $is('waits for the text', ['waiting', null], $state($cdn));
-    $know(['_byteprint.cdn.test' => ['TXT' => [Domain::query()->find($cdn)->text()]]]);
+    $know(['_bloxent.cdn.test' => ['TXT' => [Domain::query()->find($cdn)->text()]]]);
     $is('goes on with it', 'on', $settle($cdn)->state);
     $is('limit', [201, 422, 'limit'], [$add('four.test'), $add('five.test'), $json('reason')]);
     $four = Domain::query()->where('name', 'four.test')->value('id');
@@ -393,13 +414,13 @@ try {
     $there = $json('id');
     $settle($there);
     $is('and still waits', ['waiting', null, 'already'], $needs($there));
-    $know(['_byteprint.there.test' => ['TXT' => [], 'old' => ['TXT' => [Domain::query()->find($there)->text()]]]]);
+    $know(['_bloxent.there.test' => ['TXT' => [], 'old' => ['TXT' => [Domain::query()->find($there)->text()]]]]);
     $settle($there);
     $is('a text only a resolver knows is no proof', ['waiting', null, 'already'], $needs($there));
-    $know(['_byteprint.there.test' => ['TXT' => [...array_map(fn (int $i): string => "something=$i".str_repeat('x', 40), range(1, 30)), Domain::query()->find($there)->text()]]]);
+    $know(['_bloxent.there.test' => ['TXT' => [...array_map(fn (int $i): string => "something=$i".str_repeat('x', 40), range(1, 30)), Domain::query()->find($there)->text()]]]);
     $is('the text at its own name servers is one, also a long answer', ['on', 'txt'], [$settle($there)->state, Domain::query()->find($there)->proof]);
     $do($full, 'DELETE', "$s/$there");
-    $know(['there.test' => null, '_byteprint.there.test' => null]);
+    $know(['there.test' => null, '_bloxent.there.test' => null]);
     $after = $new('there.test', ['allocation' => $spare[4]->id], $s2);
     $is('somebody else after 30 days or less', ['waiting', null, 'before'], $needs($after));
     $do($full, 'DELETE', "$s2/$after");
@@ -439,7 +460,7 @@ try {
 
     // Below a domain of somebody else.
     $below = $new('sub.shop.test', ['allocation' => $spare[4]->id], $s2);
-    $is('needs his word', ['waiting', null, '_byteprint.shop.test'], [$state($below)[0], Domain::query()->find($below)->proof, Domain::query()->find($below)->record()]);
+    $is('needs his word', ['waiting', null, '_bloxent.shop.test'], [$state($below)[0], Domain::query()->find($below)->proof, Domain::query()->find($below)->record()]);
     $is('is asked', [['id' => $below, 'shown' => 'sub.shop.test', 'server' => 'Webdom two', 'allowed' => false]], $send($full, 'GET', $s) === 200 ? collect($json('domains'))->firstWhere('id', $shop)['below'] : null);
     $is('nobody else may say it', [403, 404, 404, 422], [$send($viewer, 'PUT', "$s/$shop/below/$below", ['allow' => true]), $send($full, 'PUT', "$s2/$below/below/$below", ['allow' => true]), $send($full, 'PUT', "$s/$map/below/$shop", ['allow' => true]), $send($full, 'PUT', "$s/$shop/below/$below")]);
     $do($full, 'PUT', "$s/$shop/below/$below", ['allow' => true]);
@@ -447,13 +468,13 @@ try {
     $do($full, 'PUT', "$s/$shop/below/$below", ['allow' => false]);
     $settle($below);
     $is('taken back', ['waiting', null, 0], [$state($below)[0], Domain::query()->find($below)->proof, $visit('sub.shop.test')[0]]);
-    $know(['_byteprint.sub.shop.test' => ['TXT' => [Domain::query()->find($below)->text()]]]);
+    $know(['_bloxent.sub.shop.test' => ['TXT' => [Domain::query()->find($below)->text()]]]);
     $settle($below);
     $is('a text below is not enough', 'waiting', $state($below)[0]);
-    $know(['_byteprint.shop.test' => ['TXT' => [Domain::query()->find($below)->text()]]]);
+    $know(['_bloxent.shop.test' => ['TXT' => [Domain::query()->find($below)->text()]]]);
     $is('the text at the domain is', ['on', 'txt'], [$settle($below)->state, Domain::query()->find($below)->proof]);
     $do($full, 'DELETE', "$s2/$below");
-    $know(['_byteprint.shop.test' => null]);
+    $know(['_bloxent.shop.test' => null]);
 
     // No certificate: off the node, a rest, and only then again.
     $failing = $settle($map);
