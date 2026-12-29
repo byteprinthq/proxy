@@ -118,6 +118,9 @@ export default function Settings({ setup }: { setup: Setup }) {
                     <Field id='webdom-s-resolver' label={t('admin.resolver')} help={t('admin.resolver_help')} error={errors.resolver}>
                         <Input id='webdom-s-resolver' dir='ltr' value={rules.resolver} placeholder='1.1.1.1' $hasError={!!errors.resolver} aria-describedby='webdom-s-resolver-help' onChange={(event) => set({ resolver: event.target.value })} />
                     </Field>
+                    <Field id='webdom-s-inside' label={t('admin.inside')} help={t('admin.inside_help')} error={errors.inside}>
+                        <Input id='webdom-s-inside' dir='ltr' value={rules.inside} placeholder='172.18.0.1' $hasError={!!errors.inside} aria-describedby='webdom-s-inside-help' onChange={(event) => set({ inside: event.target.value })} />
+                    </Field>
                     <p className='webdom:text-sm webdom:text-muted-foreground webdom:md:col-span-2'>{t('admin.email')}</p>
                 </div>
             </Card>

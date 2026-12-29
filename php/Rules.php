@@ -38,6 +38,8 @@ final readonly class Rules
         'node_day' => 300,
         // The name server that is asked. Empty: the one of the machine.
         'resolver' => '',
+        // Where Docker has the ports of servers whose address is 127.0.0.1, for the tunnel. docker.network.interface in the config of Wings.
+        'inside' => '172.18.0.1',
     ];
 
     /** Names below a domain of the owner that look official or that he will need himself. */

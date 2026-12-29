@@ -147,7 +147,7 @@ function Remove({ domain, onClose }: { domain: AnyDomain; onClose: () => void })
     return (
         <Dialog.Confirm open onClose={onClose} title={t('remove_ask', { name: domain.shown })} confirm={t('remove')} pending={busy} onConfirmed={() => void go()}>
             <div dir={dir} className='webdom-dialog webdom:grid webdom:gap-4'>
-                <p>{t('remove_text')}</p>
+                <p>{t(domain.via === 'tunnel' ? 'remove_tunnel' : 'remove_text')}</p>
                 {(domain.problem === 'node' || domain.state === 'going') && (
                     <label className='webdom:flex webdom:cursor-pointer webdom:items-start webdom:gap-3'>
                         <Checkbox className='webdom:mt-0.5' checked={force} onChange={setForce} />

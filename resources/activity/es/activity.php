@@ -16,6 +16,11 @@ return [
     ],
     'admin' => [
         'proxy' => [
+            'cloudflare' => 'Conectó la cuenta de Cloudflare :name a Dominios web',
+            'cloudflare-end' => 'Desconectó la cuenta de Cloudflare :name de Dominios web',
+            'tunnel' => 'Creó un túnel de Cloudflare para el nodo :name',
+            'tunnel-end' => 'Quitó el túnel de Cloudflare del nodo :name',
+            'tunnel-key' => 'Una máquina en :ip recibió la clave del túnel del nodo :name',
             'settings' => 'Cambió los ajustes de Dominios web: :changed',
             'delete' => 'Quitó el dominio :name del servidor :server',
         ],

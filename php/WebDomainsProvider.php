@@ -34,6 +34,7 @@ final class WebDomainsProvider extends ExtensionProvider
         // Only for our own addresses: routes nobody asks for make every page of the panel slower.
         if (OwnRoutes::needed($this->id())) {
             $this->registerApiRoutes();
+            $this->registerWebRoutes($this->extensionPath('routes', 'web.php'));
         }
         $this->registerCommands([RepairCommand::class]);
         $this->registerSchedule(fn (Schedule $schedule) => $schedule->command('proxy:repair')->everyMinute()->when(fn () => Keeper::waits())->withoutOverlapping(4)->runInBackground());
@@ -70,7 +71,10 @@ final class WebDomainsProvider extends ExtensionProvider
             $event->manifest->id === 'proxy' && Cache::forget(Keeper::LEFT);
         });
         Event::listen(function (ExtensionRemoving $event): void {
-            $event->manifest->id === 'proxy' && Schema::hasTable('proxy_hosts') && app(Keeper::class)->leave();
+            if ($event->manifest->id === 'proxy' && Schema::hasTable('proxy_hosts')) {
+                app(Keeper::class)->leave();
+                Schema::hasTable('proxy_tunnels') && app(Keeper::class)->leaveCloudflare();
+            }
         });
         Event::listen(function (ExtensionRemoved $event): void {
             if ($event->identifier === 'proxy') {
@@ -80,7 +84,9 @@ final class WebDomainsProvider extends ExtensionProvider
                 Schema::dropIfExists('proxy_asks');
                 Schema::dropIfExists('proxy_hosts');
                 Schema::dropIfExists('proxy_domains');
-                DB::table('migrations')->whereIn('migration', ['2026_12_23_120000_create_proxy_tables', '2026_12_23_180000_ask_for_better_proofs_of_web_domains'])->delete();
+                Schema::dropIfExists('proxy_left');
+                Schema::dropIfExists('proxy_tunnels');
+                DB::table('migrations')->whereIn('migration', ['2026_12_23_120000_create_proxy_tables', '2026_12_23_180000_ask_for_better_proofs_of_web_domains', '2026_12_29_090000_lead_web_domains_through_cloudflare'])->delete();
             }
         });
     }

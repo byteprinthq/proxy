@@ -16,6 +16,11 @@ return [
     ],
     'admin' => [
         'proxy' => [
+            'cloudflare' => 'Connected the Cloudflare account :name to Web Domains',
+            'cloudflare-end' => 'Disconnected the Cloudflare account :name from Web Domains',
+            'tunnel' => 'Made a Cloudflare tunnel for the node :name',
+            'tunnel-end' => 'Removed the Cloudflare tunnel of the node :name',
+            'tunnel-key' => 'A machine at :ip got the key of the tunnel for the node :name',
             'settings' => 'Changed the settings of Web Domains: :changed',
             'delete' => 'Removed the domain :name of the server :server',
         ],

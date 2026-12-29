@@ -1,6 +1,7 @@
 import { Button, toast } from '@pterodactyl/sdk';
 import { Check, Copy } from 'lucide-react';
 import { Fragment, type ReactNode, useEffect, useState } from 'react';
+import type { Way } from './api';
 import { useWords } from './words';
 
 export type Tone = 'good' | 'wait' | 'bad' | 'none';
@@ -31,7 +32,7 @@ export function Status({ tone, pulse = false, children }: { tone: Tone; pulse?: 
 }
 
 /** Browsers only offer the clipboard on https. Panels at home often have none, so the old way is tried as well. */
-async function copy(text: string): Promise<boolean> {
+export async function copy(text: string): Promise<boolean> {
     try {
         await navigator.clipboard.writeText(text);
         return true;
@@ -83,6 +84,23 @@ export function Problem({ text, busy, onAgain }: { text: string; busy: boolean; 
                 {t('again')}
             </Button>
         </div>
+    );
+}
+
+/** Straight to the machine, or through Cloudflare. */
+export function Ways({ name, value, onChange }: { name: string; value: Way; onChange: (way: Way) => void }) {
+    const { t } = useWords();
+    return (
+        <fieldset className='webdom-ways'>
+            <legend className='webdom:mb-1.5 webdom:text-sm webdom:font-medium'>{t('way.title')}</legend>
+            {(['node', 'tunnel'] as const).map((way) => (
+                <label key={way} className='webdom-way'>
+                    <input type='radio' className='webdom:sr-only' name={name} checked={value === way} onChange={() => onChange(way)} />
+                    <span className='webdom:text-sm webdom:font-medium'>{t(`way.${way}`)}</span>
+                    <span className='webdom:text-sm webdom:text-muted-foreground'>{t(`way.${way}_help`)}</span>
+                </label>
+            ))}
+        </fieldset>
     );
 }
 

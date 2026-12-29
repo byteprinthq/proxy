@@ -30,10 +30,15 @@ final readonly class ServerController
         $domains = $this->domains($server)->with(['hosts', 'allocation'])->orderBy('id')->get();
         $seesPorts = $request->user()->can('allocation.read', $server);
         $limit = self::limit($server, $rules);
+        // Through Cloudflare nothing is needed on the node but the tunnel.
+        $held = $offers === null ? null : Nodes::held($offers);
+        $tunnel = $rules->coversNode($server->node_id) && Tunnels::of($server->node_id) !== null ? Tunnels::open($rules) : null;
+        $ways = [...($why === null && $held === null ? ['node'] : []), ...($tunnel === null ? [] : ['tunnel'])];
 
         return new JsonResponse([
             'domains' => $domains->map(fn (Domain $domain): array => $this->show($domain, $seesPorts)),
-            'why' => $why === null ? (($held = Nodes::held($offers)) === null ? null : (string) $held) : (new Trouble($why))->getMessage(),
+            'why' => $ways !== [] ? null : ($why === null ? (string) $held : (new Trouble($why))->getMessage()),
+            'ways' => $ways, 'tunnel' => $tunnel ?? [],
             // Whether new ones may be made: by the owner's rules, and how many.
             'open' => $rules->covers($server),
             'limit' => $limit ?: null,
@@ -44,6 +49,13 @@ final readonly class ServerController
             'allocations' => $seesPorts ? $server->allocations()->orderBy('port')->get()->map(fn (Allocation $one): array => ['id' => $one->id, 'address' => "$one->alias:$one->port", 'main' => $one->id === $server->allocation_id]) : [],
             'can' => ['update' => $this->can($request, $server, 'update')],
         ]);
+    }
+
+    /** Only on a domain of the owner that lies in the connected account: nobody else's record could lead into this tunnel. */
+    private static function mayLead(string $name, Server $server, ?string $proof): void
+    {
+        $why = in_array($proof, ['own', 'subdomain'], true) ? Tunnels::whyNot($name, $server) : 'tunnel_zone';
+        $why === null || throw new Refused($why);
     }
 
     /** Domains this server may have: the setting of Web Domains or the plan of the server, whichever is less. 0: no limit. */
@@ -57,35 +69,39 @@ final readonly class ServerController
     public function store(Request $request, Server $server): JsonResponse
     {
         $this->may($request, $server, 'update');
-        $asked = $request->validate(['name' => 'required|string|max:255', 'www' => 'boolean', 'allocation' => 'required|integer']);
+        $asked = $request->validate(['name' => 'required|string|max:255', 'www' => 'boolean', 'allocation' => 'required|integer', 'via' => 'in:node,tunnel']);
+        $isTunnel = ($asked['via'] ?? 'node') === 'tunnel';
         $rules = Rules::now();
         $rules->covers($server) || throw new Refused('closed', status: 403);
-        if ($why = Program::of($server)->whyNot('proxy')) {
-            throw new Trouble($why);
+        if (! $isTunnel) {
+            if ($why = Program::of($server)->whyNot('proxy')) {
+                throw new Trouble($why);
+            }
+            // Looked at afresh: the owner of the machine may just have made the ports free, or have started something on them.
+            cache()->forget("proxy:offers:$server->node_id");
+            ($held = Nodes::held(Nodes::offers($server))) === null || throw $held;
         }
-        // Looked at afresh: the owner of the machine may just have made the ports free, or have started something on them.
-        cache()->forget("proxy:offers:$server->node_id");
-        ($held = Nodes::held(Nodes::offers($server))) === null || throw $held;
         $name = Name::read($asked['name']);
         $proof = $rules->look($name, $server, (bool) $request->user()->root_admin);
         if ($proof !== null && Host::query()->where('host', $name)->whereHas('domain', fn ($domain) => $domain->where('server_id', '!=', $server->id))->exists()) {
             throw new Refused('taken', status: 409);
         }
-        if (Name::isInside($name) && Nodes::offers($server)['certificates'] !== 'internal') {
+        $isTunnel && self::mayLead($name, $server, $proof);
+        if (! $isTunnel && Name::isInside($name) && Nodes::offers($server)['certificates'] !== 'internal') {
             throw new Refused('inside');
         }
         $allocation = $this->allocation($server, (int) $asked['allocation']);
         // A name below a domain of the owner is one name. www in front of it would be another.
         $www = $proof === null && ($asked['www'] ?? false) && ! str_starts_with($name, 'www.');
 
-        $domain = Cache::lock("proxy:server:$server->id", 10)->block(5, function () use ($request, $server, $rules, $name, $www, $allocation, $proof): Domain {
+        $domain = Cache::lock("proxy:server:$server->id", 10)->block(5, function () use ($request, $server, $rules, $name, $www, $allocation, $proof, $isTunnel): Domain {
             $limit = self::limit($server, $rules);
             if ($limit > 0 && $this->domains($server)->whereNot('state', 'going')->count() >= $limit) {
                 throw new Refused('limit', ['count' => $limit]);
             }
             try {
                 return Domain::query()->create([
-                    'name' => $name, 'www' => $www, 'server_id' => $server->id, 'server_name' => $server->name, 'allocation_id' => $allocation->id, 'port' => $allocation->port, 'main' => $allocation->id === $server->allocation_id,
+                    'name' => $name, 'via' => $isTunnel ? 'tunnel' : 'node', 'www' => $www, 'server_id' => $server->id, 'server_name' => $server->name, 'allocation_id' => $allocation->id, 'port' => $allocation->port, 'main' => $allocation->id === $server->allocation_id,
                     'user_id' => $request->user()->id, 'code' => Str::random(32), 'proof' => $proof, 'due_at' => now()->addMinute(),
                 ]);
             } catch (UniqueConstraintViolationException) {
@@ -105,7 +121,7 @@ final readonly class ServerController
         $this->may($request, $server, 'update');
         $domain = $this->domains($server)->whereNot('state', 'going')->findOrFail($domain);
         $asked = $request->validate([
-            'allocation' => 'integer', 'www' => 'boolean', 'paused' => 'boolean',
+            'via' => 'in:node,tunnel', 'allocation' => 'integer', 'www' => 'boolean', 'paused' => 'boolean',
             'user' => ['nullable', 'string', 'max:60', 'regex:/^[^:{}\p{C}]+$/u'],
             // bcrypt reads 72 bytes and no more.
             'password' => ['nullable', 'string', 'min:8', function (string $field, mixed $value, Closure $fail): void {
@@ -120,6 +136,18 @@ final readonly class ServerController
             $domain->fill(['allocation_id' => $allocation->id, 'port' => $allocation->port, 'main' => $allocation->id === $server->allocation_id]);
             $changed[] = 'port';
         }
+        if (isset($asked['via']) && $asked['via'] !== $domain->via) {
+            if ($asked['via'] === 'tunnel') {
+                self::mayLead($domain->name, $server, $domain->proof);
+                // Cloudflare would show the page to everybody.
+                $domain->hash === null || array_key_exists('user', $asked) || throw new Refused('tunnel_password');
+            } elseif ($why = Program::of($server)->whyNot('proxy')) {
+                throw new Trouble($why);
+            }
+            $domain->fill(['via' => $asked['via'], 'headers' => $asked['via'] === 'tunnel' ? null : $domain->headers]);
+            $changed[] = 'way';
+        }
+        $domain->via === 'tunnel' && (filled($asked['user'] ?? null) || ! empty($asked['headers'])) && throw new Refused('tunnel_plain');
         if (isset($asked['www']) && $request->boolean('www') !== $domain->www) {
             if ($asked['www'] && (str_starts_with($domain->name, 'www.') || in_array($domain->proof, ['own', 'subdomain'], true))) {
                 throw new Refused('no_www');

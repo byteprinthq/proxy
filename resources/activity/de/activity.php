@@ -16,6 +16,11 @@ return [
     ],
     'admin' => [
         'proxy' => [
+            'cloudflare' => 'Hat das Cloudflare-Konto :name mit Web-Domains verbunden',
+            'cloudflare-end' => 'Hat das Cloudflare-Konto :name von Web-Domains getrennt',
+            'tunnel' => 'Hat einen Cloudflare-Tunnel für die Node :name erstellt',
+            'tunnel-end' => 'Hat den Cloudflare-Tunnel der Node :name entfernt',
+            'tunnel-key' => 'Eine Maschine unter :ip hat den Tunnel-Schlüssel der Node :name bekommen',
             'settings' => 'Hat die Einstellungen von Web-Domains geändert: :changed',
             'delete' => 'Hat die Domain :name des Servers :server entfernt',
         ],

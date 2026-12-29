@@ -16,6 +16,11 @@ return [
     ],
     'admin' => [
         'proxy' => [
+            'cloudflare' => '将 Cloudflare 账户 :name 连接到网站域名',
+            'cloudflare-end' => '将 Cloudflare 账户 :name 与网站域名断开',
+            'tunnel' => '为节点 :name 创建了 Cloudflare 隧道',
+            'tunnel-end' => '移除了节点 :name 的 Cloudflare 隧道',
+            'tunnel-key' => '位于 :ip 的机器获取了节点 :name 的隧道密钥',
             'settings' => '修改了网站域名的设置：:changed',
             'delete' => '移除了服务器 :server 的域名 :name',
         ],

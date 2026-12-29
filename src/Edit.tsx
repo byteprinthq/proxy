@@ -2,7 +2,7 @@ import { Button, Dialog, Input, Switch, TextArea, toast } from '@pterodactyl/sdk
 import { useState } from 'react';
 import { change, type Overview, type OwnDomain, refresh } from './api';
 import { PortSelect } from './Create';
-import { Field } from './parts';
+import { Field, Ways } from './parts';
 import { refusalOf, useWords } from './words';
 
 /** "Name: value", one in a line. */
@@ -17,6 +17,7 @@ function read(text: string): Record<string, string> | null {
 export default function Edit({ uuid, domain, data, onClose }: { uuid: string; domain: OwnDomain; data: Overview; onClose: () => void }) {
     const { t, problem, dir } = useWords();
     const [allocation, setAllocation] = useState(domain.allocation);
+    const [way, setWay] = useState(domain.via);
     const [www, setWww] = useState(domain.www);
     const [asks, setAsks] = useState(domain.password);
     const [user, setUser] = useState(domain.user ?? '');
@@ -24,7 +25,9 @@ export default function Edit({ uuid, domain, data, onClose }: { uuid: string; do
     const [headers, setHeaders] = useState(write(domain.headers));
     const [busy, setBusy] = useState(false);
     const [refused, setRefused] = useState<{ reason: string; text: string }>();
-    const offers = (what: string, isSet: boolean) => data.offers.includes(what) || isSet;
+    const offers = (what: string, isSet: boolean) => way === 'node' && (data.offers.includes(what) || isSet);
+    // Only a name on a domain of the owner can change its way.
+    const mayWay = domain.via === 'tunnel' ? data.ways.includes('node') : data.ways.includes('tunnel') && (domain.proof === 'own' || domain.proof === 'subdomain');
     const mayWww = domain.www || (!domain.name.startsWith('www.') && (domain.proof === null || domain.proof === 'points' || domain.proof === 'txt'));
 
     const save = async () => {
@@ -35,9 +38,10 @@ export default function Edit({ uuid, domain, data, onClose }: { uuid: string; do
         try {
             await change(uuid, domain.id, {
                 ...(allocation !== null && allocation !== domain.allocation && { allocation }),
+                ...(way !== domain.via && { via: way }),
                 ...(www !== domain.www && { www }),
-                ...(asks ? { user: user.trim(), ...(password && { password }) } : domain.password && { user: null }),
-                ...(headers !== write(domain.headers) && { headers: lines }),
+                ...(asks && way === 'node' ? { user: user.trim(), ...(password && { password }) } : domain.password && { user: null }),
+                ...(way === 'node' && headers !== write(domain.headers) && { headers: lines }),
             });
             toast.success(t('saved'));
             void refresh(uuid);
@@ -50,8 +54,8 @@ export default function Edit({ uuid, domain, data, onClose }: { uuid: string; do
             setBusy(false);
         }
     };
-    const changed = allocation !== domain.allocation || www !== domain.www || asks !== domain.password || user !== (domain.user ?? '') || password !== '' || headers !== write(domain.headers);
-    const lacks = asks && (!user.trim() || (!domain.password && password.length < 8) || (password !== '' && password.length < 8));
+    const changed = way !== domain.via || allocation !== domain.allocation || www !== domain.www || asks !== domain.password || user !== (domain.user ?? '') || password !== '' || headers !== write(domain.headers);
+    const lacks = way === 'node' && asks && (!user.trim() || (!domain.password && password.length < 8) || (password !== '' && password.length < 8));
 
     return (
         <Dialog open onClose={onClose} title={domain.shown} preventExternalClose={busy || changed}>
@@ -59,6 +63,8 @@ export default function Edit({ uuid, domain, data, onClose }: { uuid: string; do
                 <Field id='webdom-e-port' label={t('port')} help={t('port_help')}>
                     <PortSelect id='webdom-e-port' value={allocation} allocations={data.allocations} onChange={setAllocation} />
                 </Field>
+                {mayWay && <Ways name='webdom-e-way' value={way} onChange={setWay} />}
+                {way === 'tunnel' && domain.password && <p className='webdom:text-sm webdom:text-destructive'>{t('way.no_password')}</p>}
                 {mayWww && <Switch checked={www} label={t('www')} description={t('www_help', { name: `www.${domain.shown}` })} controlPosition='end' onChange={setWww} />}
                 {offers('password', domain.password) && (
                     <div className='webdom:grid webdom:gap-4'>

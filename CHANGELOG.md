@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.0
+
+- **Please try the tunnel on one name first:** it was tested against a made-up Cloudflare that answers as its documentation says, never with the real one. Domains that lead straight to the machine work as before
+- Cloudflare Tunnel: a web address without an open port on the machine. The owner connects an account once and runs one command on a node; people choose "Through Cloudflare" and need no DNS record
+- The token is kept encrypted and never shown again. The machine only gets the key of its own tunnel, with a code that works once
+- Records at Cloudflare that are not ours are never changed. Removing a name, a server or the extension takes ours away
+- A server that moves to another node with a tunnel takes its name along; the old tunnel lets go of it first
+- The command for a machine is only given over https, and taking the program off a machine needs no download
+- What could not be taken away at Cloudflare is noted and tried again; once an hour every tunnel is compared with the list of the panel
+- While Cloudflare is silent, the pages come within a few seconds and say so. A tunnel that was deleted there shows as not set up, and names whose tunnel was taken away say so at once
+- A wrong IP address in the settings is explained in the language of the panel's reader
+- After a move the port is only looked for on the new node, not on one the server still holds on the old one
+
 ## 1.0.3
 
 - Byteprint is called Bloxent now, and its command `byp` is `blx`. Only the name changes: your settings and your data stay as they are

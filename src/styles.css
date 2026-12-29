@@ -265,3 +265,50 @@
         transition: none;
     }
 }
+/* A command to paste on a machine. */
+.webdom-command {
+    max-height: 10rem;
+    overflow-y: auto;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--background);
+    font-family: ui-monospace, monospace;
+    font-size: 0.8125rem;
+    text-align: left;
+    white-space: pre-wrap;
+    word-break: break-all;
+    user-select: all;
+}
+/* The same command where it is copied with a click. */
+.webdom-copy.webdom-command {
+    width: 100%;
+    justify-content: space-between;
+    direction: ltr;
+}
+/* Two ways to the page. The chosen one has the border in the colour of the theme. */
+.webdom-ways {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: 10px;
+    border: 0;
+    margin: 0;
+    padding: 0;
+}
+.webdom-way {
+    display: grid;
+    align-content: start;
+    gap: 4px;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    cursor: pointer;
+    transition: border-color 140ms ease-out;
+}
+.webdom-way:has(:checked) {
+    border-color: var(--accent);
+}
+.webdom-way:has(:focus-visible) {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+}

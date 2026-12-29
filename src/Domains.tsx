@@ -74,6 +74,7 @@ function Item({ uuid, domain, data, onOpen }: { uuid: string; domain: OwnDomain;
                 {domain.address && (
                     <p className='webdom:text-sm webdom:text-muted-foreground'>
                         {t('leads_to')} <bdi className='webdom:wrap-anywhere webdom:tabular-nums'>{domain.address}</bdi>
+                        {domain.via === 'tunnel' && <span className='webdom:ms-3'>{t('way.tunnel')}</span>}
                         {domain.password && <span className='webdom:ms-3'>{t('with_password')}</span>}
                     </p>
                 )}
@@ -164,12 +165,13 @@ function State({ uuid, domain, isAsked, hasPage }: { uuid: string; domain: Domai
                 {t(`problem.${domain.problem}`)} {domain.said}
             </Status>
         );
-    if (isAsked || (domain.state === 'waiting' && domain.looked === null))
+    if (isAsked || (domain.state === 'waiting' && domain.looked === null && !domain.problem))
         return (
             <Status tone='wait' pulse>
                 {t('looking')}
             </Status>
         );
+    if (domain.state === 'paused' && domain.via === 'tunnel') return <Status tone='none'>{t('state.paused_tunnel')}</Status>;
     if (domain.state === 'paused') return <Status tone='none'>{t(hasPage && first?.on ? 'state.paused_page' : 'state.paused_off')}</Status>;
     if (domain.state === 'waiting' && domain.problem) return <Status tone='wait'>{t(`problem.${domain.problem}`)}</Status>;
     // What is missing, in one sentence: the record that leads here, then the proof.
@@ -292,7 +294,7 @@ function Remove({ uuid, domain, onClose, onRemoved }: { uuid: string; domain: Do
     return (
         <Dialog.Confirm open onClose={onClose} title={t('remove_ask', { name: domain.shown })} confirm={t('remove')} pending={busy} onConfirmed={() => void go()}>
             <p dir={dir} className='webdom-dialog'>
-                {t('remove_text')}
+                {t(domain.via === 'tunnel' ? 'remove_tunnel' : 'remove_text')}
             </p>
         </Dialog.Confirm>
     );

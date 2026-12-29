@@ -64,14 +64,16 @@ final class Nodes
     {
         $node = $domain->server?->node;
         $address = $node === null ? '' : (filter_var($node->fqdn, FILTER_VALIDATE_IP) ? $node->fqdn : gethostbyname($node->fqdn));
-        if ($node === null || ! filter_var($address, FILTER_VALIDATE_IP)) {
+        if ($node === null || ($domain->via !== 'tunnel' && ! filter_var($address, FILTER_VALIDATE_IP))) {
             return 'unknown';
         }
-        $port = self::offers($domain->server)['https_port'];
+        $isTunnel = $domain->via === 'tunnel';
+        $port = $isTunnel ? 443 : self::offers($domain->server)['https_port'];
         $curl = curl_init("https://$domain->name:$port/");
         curl_setopt_array($curl, [
             CURLOPT_NOBODY => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 5, CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_FOLLOWLOCATION => false, CURLOPT_PROXY => '',
-            CURLOPT_PROTOCOLS => CURLPROTO_HTTPS, CURLOPT_RESOLVE => ["$domain->name:$port:".(str_contains($address, ':') ? "[$address]" : $address)],
+            // Through Cloudflare the name leads there by itself.
+            CURLOPT_PROTOCOLS => CURLPROTO_HTTPS, CURLOPT_RESOLVE => $isTunnel ? [] : ["$domain->name:$port:".(str_contains($address, ':') ? "[$address]" : $address)],
             // Nothing secret is sent and nothing is kept. Whether the certificate is good is the question of the program, not of this one.
             CURLOPT_SSL_VERIFYPEER => false, CURLOPT_SSL_VERIFYHOST => 0,
         ]);
@@ -79,7 +81,7 @@ final class Nodes
         $status = curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
 
         return match (true) {
-            $status === 0 => 'unknown',
+            $status === 0, $isTunnel && ($status >= 520 || $status === 403) => 'unknown',
             in_array($status, [502, 503, 504], true) => 'nothing',
             // The question for the password comes before the server is asked.
             $status === 401 && $domain->user !== null => 'unknown',

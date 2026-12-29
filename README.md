@@ -15,12 +15,14 @@ Made by [Zrzur](https://zrzur.com), part of [Bloxent](https://github.com/bloxent
 - As soon as the record is right, the domain is switched on by itself: certificate, redirect from http to https and websockets need nothing more.
 - `www` as well, a password for the whole page, own response headers, pause, another port, remove.
 - See whether something answers behind the address, and until when the certificate is valid.
+- Where the owner has set it up, choose **Through Cloudflare**: then no record is needed, and the port need not be open to the internet.
 
 **For the owner**, Admin, Web Domains:
 
 - All domains with search, what is wrong with each, try again and remove.
 - The state of every node.
 - Who may use it: eggs, nodes, domains for each server.
+- A tunnel to Cloudflare for each node, for machines without an open port 80 and 443.
 - Blocked domains, own domains only for administrators, and own domains everybody may take a name on.
 
 ## Every feature in pictures
@@ -54,6 +56,24 @@ All domains with their state, and the state of every node.
 Which eggs and nodes, how many domains for each server and how many new certificates.
 
 ![The rules in the administration](art/rules.webp)
+
+### Choose the way
+
+Straight to the machine, or through Cloudflare. Then the address works at once and needs no record of your own.
+
+![The form with both ways, Through Cloudflare chosen, and the domains a name can be on](art/way.webp)
+
+### Connect Cloudflare
+
+One token for the account, one tunnel for each node.
+
+![Cloudflare Tunnel in the administration with the account, its domain and a connected node](art/tunnel.webp)
+
+### Set up a machine
+
+One command, once. The page shows when the machine is connected.
+
+![The command for the machine of a node](art/command.webp)
 
 ### In Arabic and on a phone
 
@@ -102,6 +122,7 @@ English unless the extension [Languages](https://github.com/bloxent/languages) i
 | Blocked domains | none | With everything below; `*` stands for anything |
 | Public address of a node | from its name | For nodes behind NAT or with several addresses |
 | Name server to ask | that of the machine | |
+| Address of the Docker network | 172.18.0.1 | Only for the tunnel, see "Good to know" |
 
 The names of the panel and of the nodes are always refused. If the extension Subdomains is installed, its domains count as yours, and a server may use the names it has there for its web page.
 
@@ -123,6 +144,21 @@ Every name exists once over all nodes. If a domain leads somewhere else for thre
 
 Names with letters of several scripts in one part, made to look like others, are refused. For other names that are not in Latin letters, the pages also show the form that begins with `xn--`.
 
+## Without an open port: Cloudflare Tunnel
+
+For a machine behind a home router, or one whose address nobody is to see. The names have to lie in a domain of your Cloudflare account.
+
+1. At Cloudflare, make an API token with *Account, Cloudflare Tunnel, Edit*, *Zone, Zone, Read* and *Zone, DNS, Edit*, limited to the domains you want to use.
+2. Put it in under Admin, Web Domains, **Cloudflare Tunnel**. It is kept encrypted and never shown again; a new one takes its place, or you disconnect.
+3. Press **Set up** beside a node and run the command on its machine. It installs `cloudflared` as a service of its own, `bloxent-tunnel`. The command works once, for a few minutes, and compares the script with its sum before root runs it. A panel without https shows none: root would run whatever somebody on the way puts there. Only `localhost` is let through.
+4. Put the domain into *Own domains* and open it for everybody, or use names of the extension [Subdomains](https://github.com/bloxent/subdomains). People then see the choice when they add a name.
+
+The page makes the record at Cloudflare and takes it away again. A record that is there already and leads elsewhere is never changed. When a server moves to a node with a tunnel, its name goes along: the old tunnel lets go of it first. A record you turn to another end yourself is yours from then on and is not deleted. When Cloudflare is away while a domain is deleted by force, the panel keeps a note and takes the record away later. Once an hour every tunnel is compared with the list here, so names added to it by hand at Cloudflare go again.
+A paused name and a suspended server answer 503. The node needs no Caddy and not the program of the extension Node for this.
+
+What does not go through a tunnel: a password for the page, own response headers, `www` as a second name, and names more than one part below the domain, because the certificate Cloudflare gives every
+account covers only one.
+
 ## Rights
 
 | Right | |
@@ -136,6 +172,7 @@ Every change is in the activity log. A password is stored only as a bcrypt hash 
 
 - DNS questions for the domains people type, from the panel to your name server and to the name servers of these domains.
 - The names of the domains, from the node to Let's Encrypt, for the certificate. Certificates are listed publicly, so anybody can find these names.
+- With a tunnel: to Cloudflare the names, the ports they lead to on the machine, and every visit to them. Cloudflare sees the traffic unencrypted, as with everything behind its proxy. The machine keeps the key of its own tunnel in `/etc/bloxent-tunnel/key`, for root only.
 
 ## Good to know
 
@@ -146,6 +183,11 @@ Every change is in the activity log. A password is stored only as a bcrypt hash 
   Encrypt). It lies in Caddy's own folder, which the other programs of Node and the game servers cannot read. Added again in that
   time, the domain uses it and no new one is asked for. Removing Node from the machine takes all certificates away.
 - A certificate that does not come within 20 minutes is given up, so that the limits of Let's Encrypt are kept. The next tries are after 1, 6 and 24 hours, then only when somebody asks for it.
+- **The tunnel was never tried with the real Cloudflare.** We had no account for it. What was tried: the panel, its worker and a node with Wings against a made-up Cloudflare on our test machine that answers as its documentation says, over https, also
+  silent, refusing and with the tunnel deleted there; and the command for the machine on Debian 13, with a stand-in for `cloudflared`. What was not: a real token and its rights, the real `cloudflared` with the
+  limits its service has, Cloudflare's certificates, and how websockets and large files pass. Try one name before you tell people.
+- Only the account of the owner can be connected. With the token of somebody else, that person could lead names to anything the machine reaches.
+- Ports that Wings binds to 127.0.0.1 are reached at the address of the Docker network, 172.18.0.1. If yours is another one, change it under the rules.
 - How a domain behaves with the proxy of Cloudflare switched on was not tried with the real Cloudflare. "DNS only" is the simple way.
 - Domains lead only to ports of the server. When a port is taken away, the domain is switched off; the main port and a moved server are followed.
 - While a domain is paused or its server is suspended, visitors read "This page is paused", and when nothing listens on the port, "The program behind this address does not answer", in their
@@ -166,14 +208,19 @@ takes all domains off the nodes and keeps the list. Switched on again, they come
 
     blx remove proxy
 
-takes them off the nodes and deletes the list as well. If you switched it off before you remove it, nobody of ours is there to tidy up: the five tables that begin with `proxy_` stay in the database, and an install later goes on with them. Entries in the activity log stay in every case.
+takes them off the nodes and deletes the list as well. If you switched it off before you remove it, nobody of ours is there to tidy up: the seven tables that begin with `proxy_` stay in the database, and an install later goes on with them. Tunnels stay at Cloudflare then, too: press **Disconnect** before, or delete them in your account. Entries in the activity log stay in every case.
 A node that does not answer at that moment keeps its names until the server is deleted. The DNS records belong to the people; they remove them themselves.
+
+Tunnels at Cloudflare and their records are deleted with it. On each machine that had one, the page shows the command for the rest beforehand. It only stops the service and deletes its files; nothing is downloaded for it.
+What Cloudflare does not let go at that moment stays there: delete it in your account. The log of the panel names each tunnel.
 
 ## Build it yourself
 
     blx dev
 
 `tests/own.sh up` makes a test panel with a node, `again` installs this extension on it, `down` takes everything away. `tests/up.sh <panel>` starts a name server for `.test` beside a test panel, `tests/run.sh <panel> units` and `panel` run the tests, `tests/down.sh <panel>` takes it away.
+For the tunnel, `tests/cloud/up.sh <panel>` starts a made-up Cloudflare beside it, `tests/run.sh <panel> tunnel` runs the test, `tests/cloud/machine.sh` tries the command on a machine with systemd, and `tests/cloud/down.sh <panel>` takes it away.
+`tests/alone.sh` needs none of this: it runs in one container without a network. NODE is the folder of the extension Node. `tests/tunnel-live.php` tries one name with a real account at Cloudflare; its first lines say how.
 Never do this with a panel in use.
 
 ## Work of others

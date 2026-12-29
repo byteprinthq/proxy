@@ -74,8 +74,8 @@ final readonly class AdminController
             }],
             'blocked' => 'present|array|max:2000', 'blocked.*' => ['string', $domain],
             'own' => 'present|array|max:100', 'own.*.name' => ['required', 'string', 'distinct', 'not_regex:/\*/', 'regex:/\./', $domain, $ending], 'own.*.open' => 'required|boolean',
-            'resolver' => 'present|nullable|ip',
-        ], [], array_map(fn (string $word): string => (string) trans("ext-proxy::ui.admin.$word"), [...array_combine($numbers, $numbers), 'resolver' => 'resolver', 'own.*.name' => 'own', 'blocked.*' => 'blocked']));
+            'resolver' => 'present|nullable|ip', 'inside' => 'nullable|ip',
+        ], ['ip' => (string) trans('ext-proxy::ui.why.bad_ip')], array_map(fn (string $word): string => (string) trans("ext-proxy::ui.admin.$word"), [...array_combine($numbers, $numbers), 'resolver' => 'resolver', 'inside' => 'inside', 'own.*.name' => 'own', 'blocked.*' => 'blocked']));
         foreach (['eggs', 'nodes'] as $list) {
             $rules[$list] = array_values(array_map(intval(...), $rules[$list]));
         }
@@ -85,10 +85,16 @@ final readonly class AdminController
             'blocked' => array_values(array_unique($rules['blocked'])), 'own' => array_map(fn (array $one): array => ['name' => $one['name'], 'open' => (bool) $one['open']], array_values($rules['own'])),
         ] + $rules;
         $before = Rules::now()->all;
+        $rules['inside'] = (string) (($rules['inside'] ?? null) ?: Rules::START['inside']);
         $changed = array_keys(array_filter($rules, fn (mixed $value, string $key): bool => $value !== $before[$key], ARRAY_FILTER_USE_BOTH));
         if ($changed !== []) {
             Rules::save($rules);
             Activity::event('admin:proxy.settings')->property('changed', implode(', ', $changed))->log();
+            if (in_array('inside', $changed, true)) {
+                foreach (Tunnel::query()->get() as $tunnel) {
+                    rescue(fn () => app(Tunnels::class)->tell($tunnel));
+                }
+            }
             // Domains that may no longer be used, or may again.
             if (array_intersect(['nodes', 'blocked', 'own', 'addresses'], $changed)) {
                 Domain::query()->whereNotIn('state', ['going', 'paused', 'suspended'])->whereNot(fn ($one) => $one->where('problem', 'certificate')->orWhere('problem', 'taken'))->update(['due_at' => now()]);
@@ -129,7 +135,13 @@ final readonly class AdminController
     {
         $domain = Domain::query()->with('server')->findOrFail($domain);
         $domain->update(['state' => 'going', 'due_at' => now()]);
-        $request->boolean('force') ? $domain->delete() : Keeper::ask($domain);
+        if ($request->boolean('force')) {
+            // First what lies at Cloudflare. If it does not answer, a note stays, and the Keeper takes it away later.
+            rescue(fn () => app(Tunnels::class)->takeOff($domain));
+            $domain->delete();
+        } else {
+            Keeper::ask($domain);
+        }
         $name = Name::shown($domain->name);
         $domain->server === null || Activity::event('server:proxy.delete')->subject($domain->server)->property('name', $name)->log();
         Activity::event('admin:proxy.delete')->property(['name' => $name, 'server' => $domain->server_name])->log();

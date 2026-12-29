@@ -1,6 +1,7 @@
 import { http, queryClient } from '@pterodactyl/sdk';
 import { useQuery } from '@tanstack/react-query';
 
+export type Way = 'node' | 'tunnel';
 export type Verdict = 'right' | 'missing' | 'wrong' | 'extra' | 'cdn' | 'spreading' | 'unknown' | 'no_place';
 
 export interface Host {
@@ -25,6 +26,8 @@ export interface Domain {
     state: 'waiting' | 'starting' | 'on' | 'paused' | 'suspended' | 'problem' | 'going';
     problem: string | null;
     said: string | null;
+    /** node: visitors come to the machine itself. tunnel: through Cloudflare. */
+    via: Way;
     proof: 'points' | 'txt' | 'own' | 'subdomain' | 'holder' | null;
     /** Why a TXT record is needed although the domain leads here or soon will. */
     needs: 'already' | 'before' | 'unsure' | 'several' | 'always' | 'below' | null;
@@ -70,6 +73,9 @@ export interface Overview {
     limit: number | null;
     left: number | null;
     own: string[];
+    /** How visitors can come to this server, and the domains people may take a name on through Cloudflare. */
+    ways: Way[];
+    tunnel: string[];
     offers: string[];
     internal: boolean;
     allocations: Allocation[];
@@ -77,6 +83,7 @@ export interface Overview {
 }
 
 export interface Change {
+    via?: Way;
     allocation?: number;
     www?: boolean;
     paused?: boolean;
@@ -115,7 +122,7 @@ export const useAnswers = (uuid: string, domain: Domain) =>
 const put = (uuid: string, domain: OwnDomain) => queryClient.setQueryData<Overview>(key(uuid), (all) => all && { ...all, domains: all.domains.map((one) => (one.id === domain.id ? domain : one)) });
 
 export const refresh = (uuid: string) => queryClient.invalidateQueries({ queryKey: key(uuid) });
-export const create = async (uuid: string, body: { name: string; www: boolean; allocation: number }) => (await http.post<OwnDomain>(base(uuid), body, slow)).data;
+export const create = async (uuid: string, body: { name: string; www: boolean; allocation: number; via: Way }) => (await http.post<OwnDomain>(base(uuid), body, slow)).data;
 export const remove = async (uuid: string, id: number) => {
     // Shown as going away until the answer is there; the list is asked for afterwards in every case.
     const one = queryClient.getQueryData<Overview>(key(uuid))?.domains.find((domain) => domain.id === id);

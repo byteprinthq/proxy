@@ -34,6 +34,11 @@ use Pterodactyl\Models\User;
  * @property string $state
  * @property string|null $problem
  * @property string|null $said
+ * @property string $via
+ * @property int|null $tunnel_id
+ * @property string|null $carried
+ * @property string|null $zone
+ * @property string|null $record_id
  * @property array<string, mixed>|null $look
  * @property string|null $user
  * @property string|null $hash
@@ -55,8 +60,10 @@ final class Domain extends Model
 
     protected $hidden = ['hash'];
 
+    protected $attributes = ['via' => 'node'];
+
     protected $casts = [
-        'based' => 'boolean', 'allowed_by' => 'integer', 'unproved_at' => 'immutable_datetime', 'www' => 'boolean', 'main' => 'boolean', 'paused' => 'boolean', 'port' => 'integer', 'tries' => 'integer', 'server_id' => 'integer', 'allocation_id' => 'integer',
+        'tunnel_id' => 'integer',         'based' => 'boolean', 'allowed_by' => 'integer', 'unproved_at' => 'immutable_datetime', 'www' => 'boolean', 'main' => 'boolean', 'paused' => 'boolean', 'port' => 'integer', 'tries' => 'integer', 'server_id' => 'integer', 'allocation_id' => 'integer',
         'look' => 'array', 'headers' => 'array', 'hash' => 'encrypted', 'started_at' => 'immutable_datetime', 'astray_at' => 'immutable_datetime', 'looked_at' => 'immutable_datetime', 'due_at' => 'immutable_datetime',
     ];
 
@@ -65,6 +72,8 @@ final class Domain extends Model
         // One by one, so that each says whose it was.
         self::deleting(function (Domain $domain): void {
             $domain->hosts()->get()->each->delete();
+            // Whoever deletes it without waiting for Cloudflare: what lies there is not forgotten.
+            Tunnels::leaveBehind($domain);
         });
     }
 
@@ -122,6 +131,6 @@ final class Domain extends Model
     /** Changes when something changed that the node has to know. */
     public function sum(): string
     {
-        return sha1((string) json_encode([$this->names(), $this->server?->uuid, $this->server?->node_id, $this->server?->isSuspended(), $this->allocation_id, $this->allocation?->server_id, $this->allocation?->port, $this->paused, $this->user, $this->hash, $this->headers]));
+        return sha1((string) json_encode([$this->names(), $this->server?->uuid, $this->server?->node_id, $this->server?->isSuspended(), $this->allocation_id, $this->allocation?->server_id, $this->allocation?->port, $this->paused, $this->user, $this->hash, $this->headers, ...($this->via === 'tunnel' ? ['tunnel'] : [])]));
     }
 }

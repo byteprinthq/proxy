@@ -4,6 +4,7 @@ import { useWords } from '../words';
 import { type NodeState, useNodes, useSetup } from './api';
 import Overview from './Overview';
 import Settings from './Settings';
+import Tunnel from './Tunnel';
 
 export default function Page() {
     const { t, problem, ready, dir } = useWords();
@@ -28,6 +29,7 @@ export default function Page() {
                 ) : (
                     <div className='webdom-admin webdom:grid webdom:gap-6'>
                         <Nodes />
+                        <Tunnel />
                         <Overview />
                         <Settings key={JSON.stringify(data.rules)} setup={data} />
                     </div>

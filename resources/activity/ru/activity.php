@@ -16,6 +16,11 @@ return [
     ],
     'admin' => [
         'proxy' => [
+            'cloudflare' => 'Подключил аккаунт Cloudflare :name к «Веб-доменам»',
+            'cloudflare-end' => 'Отключил аккаунт Cloudflare :name от «Веб-доменов»',
+            'tunnel' => 'Создал туннель Cloudflare для узла :name',
+            'tunnel-end' => 'Удалил туннель Cloudflare узла :name',
+            'tunnel-key' => 'Машина с адресом :ip получила ключ туннеля узла :name',
             'settings' => 'Изменил настройки веб-доменов: :changed',
             'delete' => 'Удалил домен :name сервера :server',
         ],

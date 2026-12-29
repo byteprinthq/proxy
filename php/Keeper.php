@@ -9,6 +9,7 @@ use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Node\Program;
 use Node\Trouble;
 use Pterodactyl\Facades\Activity;
@@ -76,6 +77,10 @@ final class Keeper
             // The node does not answer. What is there stays, and we ask again; soon when it has to go.
             $isGoing = $domain->state === 'going' || $domain->server === null;
             $domain->update(['state' => $isGoing ? 'going' : 'problem', 'problem' => 'node', 'said' => mb_substr($trouble->reason, 0, 40), 'done' => null, 'due_at' => now()->addMinutes($isGoing ? 1 : 5)]);
+        } catch (Refused $refused) {
+            // Cloudflare does not answer, or did not take a change that removes something. We ask again.
+            $isGoing = $domain->state === 'going' || $domain->server === null;
+            $domain->update(['state' => $isGoing ? 'going' : 'problem', 'problem' => $refused->reason === 'cf_silent' ? 'cf_silent' : 'cloudflare', 'said' => null, 'done' => null, 'due_at' => now()->addMinutes(5)]);
         } finally {
             $lock->release();
             Cache::forget("proxy:looking:$id");
@@ -143,6 +148,14 @@ final class Keeper
             return;
         }
 
+        if ($domain->via === 'tunnel') {
+            $this->lead($domain, $rules);
+
+            return;
+        }
+        // It came through Cloudflare until now.
+        app(Tunnels::class)->takeOff($domain);
+
         // Another node: there it may only be switched on once the domain leads there.
         $this->takeOff($domain, fn (Host $host): bool => $host->node_id !== $server->node_id || $host->server_uuid !== $server->uuid || ! in_array($host->host, $domain->names(), true));
 
@@ -161,10 +174,59 @@ final class Keeper
         $this->switchOn($domain, $rules);
     }
 
+    /** Through the tunnel of Cloudflare. DNS and certificate are made there, so there is nothing to wait for. */
+    private function lead(Domain $domain, Rules $rules): void
+    {
+        // It may have been on the node itself until now.
+        $this->takeOffNodes($domain);
+        $server = $domain->server;
+        $domain->hosts->each(fn (Host $host) => $host->owner_id === $server->owner_id || $host->update(['owner_id' => $server->owner_id]));
+        $domain->fill(['look' => null, 'looked_at' => null, 'needs' => null, 'under' => null, 'unproved_at' => null, 'astray_at' => null, 'tries' => 0]);
+        if (! in_array($domain->proof, ['own', 'subdomain'], true)) {
+            app(Tunnels::class)->takeOff($domain);
+            $this->finish($domain, 'problem', 'tunnel_zone', 60);
+
+            return;
+        }
+        if (! $this->take($domain->name, $domain, $rules)) {
+            app(Tunnels::class)->takeOff($domain);
+            $this->finish($domain, 'waiting', 'taken', 5);
+
+            return;
+        }
+        $domain->load('hosts');
+        try {
+            $tunnel = app(Tunnels::class)->carry($domain, 'open');
+            $isUp = Tunnels::isUp($tunnel);
+        } catch (Refused $refused) {
+            // What is on may go on when Cloudflare only did not answer.
+            in_array($refused->reason, Tunnels::FOR_GOOD, true) && app(Tunnels::class)->takeOff($domain);
+            $this->finish($domain, 'problem', in_array($refused->reason, [...Tunnels::FOR_GOOD, 'cf_silent'], true) ? $refused->reason : 'cloudflare', $refused->reason === 'cf_silent' ? 2 : 30);
+
+            return;
+        }
+        $domain->done = $domain->sum();
+        $domain->started_at ??= now();
+        $this->finish($domain, $isUp ? 'on' : 'problem', $isUp ? null : 'tunnel_down', $isUp ? 30 : 2);
+    }
+
     /** Paused: visitors read so, where the program on the node can say it. False when the name has to go. */
     private function close(Domain $domain): bool
     {
         $server = $domain->server;
+        if ($domain->via === 'tunnel') {
+            if ($domain->carried === null) {
+                return false;
+            }
+            try {
+                app(Tunnels::class)->carry($domain, 'closed');
+            } catch (Refused $refused) {
+                // Without a place there it cannot say anything, so it goes. What may pass by itself is tried again.
+                return in_array($refused->reason, Tunnels::FOR_GOOD, true) ? false : throw $refused;
+            }
+
+            return true;
+        }
         $first = $domain->hosts->firstWhere('host', $domain->name);
         if ($first?->node_id !== $server->node_id || $first->server_uuid !== $server->uuid || $domain->hosts->contains(fn (Host $host): bool => ! in_array($host->host, $domain->names(), true)) || ! in_array('closed', Nodes::offers($server)['options'], true)) {
             return false;
@@ -198,7 +260,7 @@ final class Keeper
             return true;
         }
         $moved = $domain->hosts->contains(fn (Host $host): bool => $host->node_id !== null && $host->node_id !== $server->node_id) || ($domain->allocation !== null && $domain->allocation->node_id !== $server->node_id);
-        $new = $moved ? $server->allocations()->where('port', $domain->port)->first() : null;
+        $new = $moved ? $server->allocations()->where('node_id', $server->node_id)->where('port', $domain->port)->first() : null;
         $new ??= $domain->main ? $server->allocation : null;
         if ($new === null) {
             $domain->allocation_id = null;
@@ -580,6 +642,13 @@ final class Keeper
     /** @param (callable(Host): bool)|null $which */
     private function takeOff(Domain $domain, ?callable $which = null): void
     {
+        $which === null && app(Tunnels::class)->takeOff($domain);
+        $this->takeOffNodes($domain, $which);
+    }
+
+    /** @param (callable(Host): bool)|null $which */
+    private function takeOffNodes(Domain $domain, ?callable $which = null): void
+    {
         // The one with www first: it may lead to the other.
         foreach ($domain->hosts->sortByDesc(fn (Host $host): int => strlen($host->host)) as $host) {
             if ($host->node_id !== null && ($which === null || $which($host))) {
@@ -618,6 +687,7 @@ final class Keeper
         }
         $end = $seconds === null ? null : microtime(true) + $seconds;
         rescue(fn () => Names::compare($all));
+        rescue(fn () => app(Tunnels::class)->tidy($all));
         DB::table('proxy_used')->where('at', '<', now()->subDays(self::REMEMBERED))->delete();
         DB::table('proxy_asks')->where('at', '<', now()->subDays(120))->delete();
         foreach (Domain::query()->with(['server', 'allocation'])->orderByRaw("server_id is not null and state <> 'going', due_at is null, due_at")->orderBy('id')->get() as $domain) {
@@ -645,6 +715,8 @@ final class Keeper
     public function leave(): void
     {
         Cache::put(self::LEFT, true, 900);
+        // Somebody waits for this. Once Cloudflare is silent, the names there are not tried one by one.
+        $isSilent = false;
         foreach (Domain::query()->with('hosts')->get() as $domain) {
             Cache::put(self::LEFT, true, 900);
             $lock = $this->lock($domain);
@@ -652,7 +724,10 @@ final class Keeper
                 // Whoever is at it right now may finish first.
                 $lock->block(30);
                 $domain->load('hosts');
-                $this->takeOff($domain);
+                $isSilent ? $this->takeOffNodes($domain) : $this->takeOff($domain);
+            } catch (Refused $refused) {
+                $isSilent = $isSilent || $refused->reason === 'cf_silent';
+                rescue(fn () => $this->takeOffNodes($domain));
             } catch (Throwable $error) {
                 report($error);
             } finally {
@@ -662,6 +737,22 @@ final class Keeper
         Domain::query()->whereIn('state', ['on', 'starting'])->update(['state' => 'waiting', 'done' => null, 'due_at' => now()]);
     }
 
+    /** The extension goes for good: its tunnels and the key of the owner as well. The program on the machines is taken away there. */
+    public function leaveCloudflare(): void
+    {
+        $isSilent = false;
+        foreach (Tunnel::query()->get() as $tunnel) {
+            try {
+                $isSilent || app(Tunnels::class)->remove($tunnel);
+            } catch (Refused $refused) {
+                $isSilent = $refused->reason === 'cf_silent';
+            }
+            // The only place left to say it: our pages are gone in a moment.
+            $tunnel->exists && Log::warning("[extension proxy] The tunnel $tunnel->tunnel and its records stay at Cloudflare, which did not let them go. Delete them there.");
+        }
+        Cloudflare::forget();
+    }
+
     /**
      * Asked by the scheduler every minute, before anything is started: is there something to do? A domain is due, or the look at everything
      * is due, which finds what nobody told us about. False as well while the tables are not there.
@@ -669,7 +760,7 @@ final class Keeper
     public static function waits(): bool
     {
         return rescue(fn (): bool => DB::table('proxy_domains')->where('due_at', '<=', now())->exists()
-            || (! Cache::has(self::LOOKED) && (DB::table('proxy_domains')->exists() || DB::table('proxy_placed')->exists())), false, false);
+            || (! Cache::has(self::LOOKED) && (DB::table('proxy_domains')->exists() || DB::table('proxy_placed')->exists() || DB::table('proxy_tunnels')->exists() || DB::table('proxy_left')->exists())), false, false);
     }
 
     /** @param callable(\Illuminate\Database\Eloquent\Builder<Domain>): \Illuminate\Database\Eloquent\Builder<Domain> $which */
